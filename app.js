@@ -1435,6 +1435,9 @@
       addMessage(line);
       state.transcript.push(line);
       seatSay(line);
+      /* 발언 직후 말풍선을 잠깐 보여 주고 다음 사람으로 넘어간다 */
+      await wait(state.pace === 'fast' ? 420 : 780);
+      if (state.runId !== runId) return;
     }
 
     var elapsed = Date.now() - state.startedAt;
