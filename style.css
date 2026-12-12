@@ -305,6 +305,7 @@ body::before {
   transition: all .18s ease;
 }
 .member.is-on .member__check { background: var(--mint); border-color: transparent; }
+.member:not(.is-on) .member__check { color: transparent; }
 .member.is-on .avatar { box-shadow: none; }
 .member.is-on .member__meta small { color: #a4b3c9; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }

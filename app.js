@@ -545,6 +545,11 @@
           return '조금 다르게 말해 볼게. ' + josa(c.d.who, 'eun') + ' 우리 계획서를 읽지 않아. 화면에서 한 번 겪고 판단해.\n\n'
             + c.d.feel + '. 그래서 "왜 좋은지"를 설명하는 대신, 겪게 만드는 한 장면이 필요해.\n\n'
             + c.next + ', 첫 장면을 뭘로 잡을까?';
+        },
+        function (c) {
+          return '한 가지만 물어볼게. ' + josa(c.d.who, 'i') + ' 이걸 처음 열었을 때, 첫 문장이 뭐라고 쓰여 있을까?\n\n'
+            + '지금 우리 계획엔 그 문장이 없어. 「' + c.d.doubt + '」라는 의심을 먼저 지우는 문장이 필요해.\n\n'
+            + c.next + ', 그 첫 문장을 우리가 쓸 수 있어?';
         }
       ],
       structure: [
@@ -570,7 +575,7 @@
       ],
       close: [
         function (c) {
-          return '좋아. 마지막으로 사람 쪽만 남기자. 「' + c.t + '」가 살아남는 기준은 우리가 만족했는지가 아니라 ' + josa(c.d.who, 'i') + ' 다시 왔는지야.\n\n'
+          return '좋아. 마지막으로 사람 쪽만 남기자. ' + josa('「' + c.t + '」', 'i') + ' 살아남는 기준은 우리가 만족했는지가 아니라 ' + josa(c.d.who, 'i') + ' 다시 왔는지야.\n\n'
             + '첫 결과물을 보여 줄 사람 한 명을 정해 두자. 그 한 명의 반응이 우리 첫 데이터야.';
         }
       ]
@@ -623,11 +628,16 @@
           return '실행은 이렇게. 1주차 ' + c.d.quick + ', 2주차 기록과 회고, 3주차 최소 확장, 4주차 판정. 각 주에 산출물이 하나씩 있어야 해.\n\n'
             + '산출물 없는 주는 계획에서 빼는 게 맞아. 빼고 나면 남는 게 이 계획의 진짜 크기야.\n\n'
             + c.next + ', 4주차 판정에서 볼 숫자는 뭐라고 봐?';
+        },
+        function (c) {
+          return '일정표로 바꿔 보자. 1주차 산출물 1개, 2주차 기록과 회고, 3주차 확장 여부 결정, 4주차 정리. 판정 기준은 처음에 정한 ' + c.d.m[0] + '.\n\n'
+            + '주마다 끝났는지 아닌지가 분명해야 해. "조금 했다"는 이 표에서 인정하지 않아.\n\n'
+            + c.next + ', 이 일정에서 무리한 주는 몇 주차야?';
         }
       ],
       close: [
         function (c) {
-          return '정리하자. 결론은 「' + c.t + '」를 **검증 가능한 실험**으로 바꾸는 것. ① ' + c.d.quick + ' ② ' + c.d.m[0] + '·' + c.d.m[1] + ' 기록 ③ 2주 뒤 게이트 판정.\n\n'
+          return '정리하자. 결론은 ' + josa('「' + c.t + '」', 'eul') + ' **검증 가능한 실험**으로 바꾸는 것. ① ' + c.d.quick + ' ② ' + c.d.m[0] + '·' + c.d.m[1] + ' 기록 ③ 2주 뒤 게이트 판정.\n\n'
             + '이 세 줄이 회의록의 본문이야. 나머지는 부록으로 내려도 돼.';
         }
       ]
@@ -677,9 +687,14 @@
       ],
       plan: [
         function (c) {
-          return '실행에 자료를 붙이자. 1주차 ' + josa(c.d.quick, 'ro') + ' 현재 위치 확인, 2주차 경쟁·사례 3개 정리, 3주차 최소 실험 공개.\n\n'
+          return '실행에 자료를 붙이자. 1주차엔 ' + c.d.quick + '로 현재 위치를 확인하고, 2주차엔 경쟁·사례 3개 정리, 3주차엔 최소 실험 공개.\n\n'
             + '사례 정리는 나중에 그대로 콘텐츠가 돼. 두 번 쓰는 구조야.\n\n'
             + c.next + ', 사례 3개는 어디서 찾을까?';
+        },
+        function (c) {
+          return '자료를 실행 순서에 붙이면 이렇게 돼. 먼저 ' + c.d.quick + ', 그다음 같은 주제로 이미 나온 글·영상 3개를 모아 비교, 마지막으로 우리 각도가 뭔지 한 문장으로 정리.\n\n'
+            + '비교표는 다음 회의 자료가 되고, 한 문장은 그대로 첫 문장이 돼. 한 번 일하고 두 번 써.\n\n'
+            + c.next + ', 비교할 대상 3개는 네가 정해 줄 수 있어?';
         }
       ],
       close: [
@@ -713,12 +728,17 @@
   }
   function josa(word, kind) {
     var s = String(word == null ? '' : word);
-    var idx = jongIndex(s.charAt(s.length - 1));
+    var t = s.replace(/[」』”’"'\s)\]]+$/, '');
+    var idx = t ? jongIndex(t.charAt(t.length - 1)) : 0;
     if (kind === 'eun') return s + (idx ? '은' : '는');
     if (kind === 'i') return s + (idx ? '이' : '가');
     if (kind === 'eul') return s + (idx ? '을' : '를');
     if (kind === 'gwa') return s + (idx ? '과' : '와');
     return s + (idx && idx !== 8 ? '으로' : '로');
+  }
+  function numKo(n) {
+    var names = { 2: '두 명', 3: '세 명', 4: '네 명', 5: '다섯 명' };
+    return names[n] || (n + '명');
   }
   function hash(str) {
     var h = 2166136261;
@@ -778,6 +798,7 @@
     var plan = PLANS[turns] || PLANS[10];
     var members = pickMembers(memberIds || []);
     var seed = hash(topic + '|' + turns + '|' + members.map(function (p) { return p.id; }).join(','));
+    var used = {};
     var out = [];
     for (var i = 0; i < plan.length; i++) {
       var phaseKey = plan[i];
@@ -794,7 +815,10 @@
         prevPoint: prevPhase ? trimPoint(pointOf(prevPhase, domain)) : domain.quick
       };
       var variants = (VOICES[me.id] && VOICES[me.id][phase.family]) || VOICES[me.id].open;
-      var fn = variants[(seed + i * 7) % variants.length];
+      var key = me.id + ':' + phase.family;
+      var nth = used[key] || 0;
+      used[key] = nth + 1;
+      var fn = variants[(nth + (seed % variants.length)) % variants.length];
       out.push({
         speaker: me.id,
         name: me.name,
@@ -875,7 +899,7 @@
         },
         {
           no: 3, title: '기록으로 판정 — 남길 것과 접을 것', period: '4~6주차',
-          owner: 'all', ownerName: '다섯 명',
+          owner: 'all', ownerName: numKo(members.length),
           detail: m0 + '·' + m1 + ' 두 지표가 2주 연속 상승하면 확장한다 — ' + domain.exp + '. 반대로 ' + josa(m1, 'i') + ' 2주 연속 떨어지면 ' + domain.shrink + '. 목표선은 ' + domain.kpi + '.'
         }
       ],
