@@ -1200,10 +1200,10 @@
      ───────────────────────────────────────── */
   var OFFICE_ZONES = [
     { id: 'lila',   room: '지휘실',     x: 31.6, y: 59.3, idle: '준비 완료', done: '결론 정리' },
-    { id: 'muse',   room: '전략실',     x: 60.8, y: 43.7, idle: '주제만 줘', done: '방향 확정' },
-    { id: 'luna',   room: '독자라운지', x: 86.1, y: 61.4, idle: '사람부터', done: '다시 올 이유' },
-    { id: 'gpt',    room: '설계실',     x: 46.4, y: 38.9, idle: '구조 준비', done: '게이트 셋' },
-    { id: 'gemini', room: '자료실',     x: 48.3, y: 78.4, idle: '자료 준비', done: '외부 흐름' }
+    { id: 'muse',   room: '전략실',     x: 63.2, y: 42.5, idle: '주제만 줘', done: '방향 확정' },
+    { id: 'luna',   room: '독자라운지', x: 80.5, y: 57.5, idle: '사람부터', done: '다시 올 이유' },
+    { id: 'gpt',    room: '설계실',     x: 42.5, y: 43.0, idle: '구조 준비', done: '게이트 셋' },
+    { id: 'gemini', room: '자료실',     x: 47.8, y: 81.0, idle: '자료 준비', done: '외부 흐름' }
   ];
 
   function zoneOf(id) {
