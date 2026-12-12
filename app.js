@@ -45,7 +45,7 @@
   var CHARACTERS = {
     /* 릴라 — 피클 초록 'ㄹ' 몸체 + 헤드셋 */
     lila:
-      '<svg viewBox="0 0 64 64" class="char" aria-hidden="true" focusable="false">' +
+      '<svg viewBox="9 9 46 47" class="char" aria-hidden="true" focusable="false">' +
         '<path d="M14 30.6a18 18 0 0 1 36 0" fill="none" stroke="#0b3a2b" stroke-width="3.6" stroke-linecap="round"/>' +
         '<rect x="15.5" y="17" width="33" height="39" rx="16.5" fill="#1cc38f"/>' +
         '<path d="M21.6 28.6c.4-3.4 2.6-6.2 5.6-7.4" fill="none" stroke="#a9f8dc" stroke-width="3" stroke-linecap="round" opacity=".8"/>' +
@@ -61,7 +61,7 @@
 
     /* 루나 — 코랄 톤 독자 감성 캐릭터 + 하트 */
     luna:
-      '<svg viewBox="0 0 64 64" class="char" aria-hidden="true" focusable="false">' +
+      '<svg viewBox="9 9 46 47" class="char" aria-hidden="true" focusable="false">' +
         '<path d="M48.4 12.6c-1.2-1.8-4.1-1.1-4.1 1.2 0 1.8 2.2 3.1 4.1 4.4 1.9-1.3 4.1-2.6 4.1-4.4 0-2.3-2.9-3-4.1-1.2z" fill="#ff4f6b"/>' +
         '<path d="M13.5 11.5l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1z" fill="#ffd76a"/>' +
         '<rect x="15.5" y="19.5" width="33" height="36" rx="16" fill="#f4728f"/>' +
@@ -78,7 +78,7 @@
 
     /* 뮤즈 — 보라 크리에이터, 별빛 눈 + 스파크 */
     muse:
-      '<svg viewBox="0 0 64 64" class="char" aria-hidden="true" focusable="false">' +
+      '<svg viewBox="9 9 46 47" class="char" aria-hidden="true" focusable="false">' +
         '<path d="M48.6 10.8l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z" fill="#ffd76a"/>' +
         '<path d="M14.4 15.6l1 2.3 2.3 1-2.3 1-1 2.3-1-2.3-2.3-1 2.3-1z" fill="#ffffff" opacity=".85"/>' +
         '<rect x="15.5" y="17.5" width="33" height="38" rx="15" fill="#7c6cf5"/>' +
@@ -93,7 +93,7 @@
 
     /* 챗GPT — 에메랄드/민트 미니 로봇, 기하학 바이저 + 도면 눈금 */
     gpt:
-      '<svg viewBox="0 0 64 64" class="char" aria-hidden="true" focusable="false">' +
+      '<svg viewBox="9 9 46 47" class="char" aria-hidden="true" focusable="false">' +
         '<path d="M32 20.6v-6.2" fill="none" stroke="#08402d" stroke-width="2.6" stroke-linecap="round"/>' +
         '<circle cx="32" cy="12.4" r="3" fill="#0f6a4d"/>' +
         '<circle cx="33" cy="11.4" r=".95" fill="#9ff7d5"/>' +
@@ -111,7 +111,7 @@
 
     /* 제미나이 — 스카이블루 리서처, 쌍둥이 별빛 + 탐색 렌즈 */
     gemini:
-      '<svg viewBox="0 0 64 64" class="char" aria-hidden="true" focusable="false">' +
+      '<svg viewBox="9 9 46 47" class="char" aria-hidden="true" focusable="false">' +
         '<path d="M17 11.4l1.6 3.8 3.8 1.6-3.8 1.6-1.6 3.8-1.6-3.8-3.8-1.6 3.8-1.6z" fill="#ffd76a"/>' +
         '<path d="M45.6 15.2l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1z" fill="#bfe9ff"/>' +
         '<rect x="15.5" y="20.4" width="33" height="35" rx="15" fill="#3ea9e0"/>' +
