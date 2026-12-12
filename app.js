@@ -391,6 +391,10 @@
     if (key === 'm') return d.m[0];
     return d[key];
   }
+  function trimPoint(text) {
+    var s = String(text || '');
+    return s.length > 42 ? s.slice(0, 40) + '…' : s;
+  }
 
   /* ─────────────────────────────────────────
      4. 참가자별 발언
@@ -406,7 +410,7 @@
         },
         function (c) {
           return '시작하자. 「' + c.t + '」는 하고 싶은 일이 아니라 **이번 달에 검증할 실험**으로 다뤄야 해.\n\n'
-            + '확인할 숫자는 ' + c.d.m[0] + '와 ' + c.d.m[1] + '. 첫 액션은 ' + c.d.quick + ', 여기까지는 내가 책임질 수 있어. 문제는 그다음이야. ' + c.d.risk + '.\n\n'
+            + '확인할 숫자는 ' + josa(c.d.m[0], 'gwa') + ' ' + c.d.m[1] + '. 첫 액션은 ' + c.d.quick + ', 여기까지는 내가 책임질 수 있어. 문제는 그다음이야. ' + c.d.risk + '.\n\n'
             + c.next + ', 그래서 확장은 숫자가 나온 뒤로 미루자. 이 순서에 반대야?';
         }
       ],
@@ -427,13 +431,13 @@
       structure: [
         function (c) {
           return '정리하자. ① 이번 주 ' + c.d.quick + ' ② ' + c.d.m[0] + '·' + c.d.m[1] + ' 기록 ③ 2주 뒤 판정. 이 세 칸만 채우면 회의가 실행이 돼.\n\n'
-            + '게이트도 걸자 — ' + c.d.m[1] + '이 2주 연속 안 움직이면 ' + c.d.shrink + '. 미련 없이.\n\n'
+            + '게이트도 걸자 — ' + josa(c.d.m[1], 'i') + ' 2주 연속 안 움직이면 ' + c.d.shrink + '. 미련 없이.\n\n'
             + c.next + ', 이 세 칸 중에 빠진 칸 있어?';
         }
       ],
       data: [
         function (c) {
-          return '숫자 하나만 다시 확인하자. ' + c.d.cost + '가 실제로 그만큼 드는지, 지난 기록부터 보자. 추정으로 세운 계획은 추정으로 무너져.\n\n'
+          return '숫자 하나만 다시 확인하자. ' + josa(c.d.cost, 'i') + ' 실제로 그만큼 드는지, 지난 기록부터 보자. 추정으로 세운 계획은 추정으로 무너져.\n\n'
             + '목표선은 ' + c.d.kpi + '. 여기까지 가는 데 필요한 건 더 큰 계획이 아니라 이번 주에 끝나는 한 조각이야.\n\n'
             + c.next + ', 이 목표선에서 동의 못 하는 숫자 있어?';
         }
@@ -476,14 +480,14 @@
       ],
       people: [
         function (c) {
-          return c.d.who + '를 상상해 보자. ' + c.d.feel + '. 이 감정이 계획에서 빠지면 우리가 좋아하는 걸 만드는 거야.\n\n'
+          return josa(c.d.who, 'eul') + ' 상상해 보자. ' + c.d.feel + '. 이 감정이 계획에서 빠지면 우리가 좋아하는 걸 만드는 거야.\n\n'
             + '차별점은 여기서 잡자 — ' + c.d.lever + '. 예산으로 못 사고 시간으로만 쌓이는 자산이야.\n\n'
             + c.next + ', 이걸 사람들이 알아보게 만드는 장치가 뭐라고 봐?';
         }
       ],
       structure: [
         function (c) {
-          return '구조로 보면 세 단계야. ① ' + c.d.quick + '로 증거 하나 ② ' + c.d.m[0] + '가 움직이는지 확인 ③ 그 위에 ' + c.d.exp + '를 얹기.\n\n'
+          return '구조로 보면 세 단계야. ① ' + josa(c.d.quick, 'ro') + ' 증거 하나 ② ' + josa(c.d.m[0], 'i') + ' 움직이는지 확인 ③ 그 위에 ' + josa(c.d.exp, 'eul') + ' 얹기.\n\n'
             + '순서를 바꾸면 비용이 두 배가 돼. 구조는 재료보다 순서가 중요하거든.\n\n'
             + c.next + ', 세 번째를 지금 넣으면 뭐가 깨져?';
         }
@@ -491,14 +495,14 @@
       data: [
         function (c) {
           return '흐름 하나 붙이자. ' + c.d.trend + '. 내 감이 아니라 이미 보이는 신호야.\n\n'
-            + '그래서 ' + c.d.m[1] + '만 보면 늦어. ' + c.d.m[0] + '와 같이 봐야 방향이 보여. 두 숫자가 엇갈릴 때가 제일 많은 걸 알려 줘.\n\n'
+            + '그래서 ' + c.d.m[1] + '만 보면 늦어. ' + josa(c.d.m[0], 'gwa') + ' 같이 봐야 방향이 보여. 두 숫자가 엇갈릴 때가 제일 많은 걸 알려 줘.\n\n'
             + c.next + ', 이 흐름에 우리가 올라탈 자리 어디라고 봐?';
         }
       ],
       plan: [
         function (c) {
-          return '실행은 이렇게. 1단계 ' + c.d.quick + '로 증거, 2단계 ' + c.d.idea + '를 최소 버전으로 한 번, 3단계 ' + c.d.exp + '로 한 번 만든 걸 세 번 쓰기.\n\n'
-            + '추가 예산은 0원. 시간만 재배치해.\n\n'
+          return '실행은 세 단계로 나누자. ① 이번 주에 첫 증거 — ' + c.d.quick + '. ② 다음 주에 최소 버전 하나, 핵심은 ' + c.d.idea + '. ③ 그다음에 재사용 — ' + c.d.exp + '.\n\n'
+            + '추가 예산은 0원. 시간만 재배치하면 돼.\n\n'
             + c.next + ', 이 세 단계 중에 네가 책임질 수 없는 단계는 어디야?';
         },
         function (c) {
@@ -510,7 +514,7 @@
       close: [
         function (c) {
           return '좋아, 이렇게 닫자. 「' + c.t + '」의 승부는 규모가 아니라 **한 번 만든 걸 몇 번 쓰는가**에서 갈려.\n\n'
-            + '1주 안에 ' + c.d.quick + ', 그다음 ' + c.d.idea + '를 최소 버전으로. 기록이 오면 확장은 따라와. 남은 이견 하나는 안고 가자 — 그게 다음 회의 안건이야.';
+            + '1주 안에 ' + c.d.quick + ', 그다음 ' + josa(c.d.idea, 'eul') + ' 최소 버전으로. 기록이 오면 확장은 따라와. 남은 이견 하나는 안고 가자 — 그게 다음 회의 안건이야.';
         }
       ]
     },
@@ -527,18 +531,18 @@
       challenge: [
         function (c) {
           return c.prev + ' 말대로 하면 사람은 어디에 서 있어? ' + c.d.feel + ' — 이걸 안 건드리면 숫자는 올라도 다시 안 와.\n\n'
-            + '솔직히 나라면 ' + c.d.doubt + '라고 물을 거야. 이 질문에 답이 없으면 계획은 우리끼리만 좋은 거야.\n\n'
+            + '솔직히 나라면 「' + c.d.doubt + '」라고 물을 거야. 이 질문에 답이 없으면 계획은 우리끼리만 좋은 거야.\n\n'
             + c.next + ', 그 질문에 뭐라고 답할 거야?';
         }
       ],
       people: [
         function (c) {
-          return '내가 느끼는 건 두 개야. 하나는 ' + c.d.feel + ', 다른 하나는 ' + c.d.doubt + '라는 의심.\n\n'
+          return '내가 느끼는 건 두 개야. 하나는 ' + c.d.feel + ', 다른 하나는 「' + c.d.doubt + '」라는 의심.\n\n'
             + '둘 다 없애려면 기능을 늘리는 게 아니라 첫 경험 10초를 바꿔야 해. 순서의 문제야.\n\n'
             + c.prev + ', 그 10초를 뭘로 채울 생각이야?';
         },
         function (c) {
-          return '조금 다르게 말해 볼게. ' + c.d.who + '는 우리 계획서를 읽지 않아. 화면에서 한 번 겪고 판단해.\n\n'
+          return '조금 다르게 말해 볼게. ' + josa(c.d.who, 'eun') + ' 우리 계획서를 읽지 않아. 화면에서 한 번 겪고 판단해.\n\n'
             + c.d.feel + '. 그래서 "왜 좋은지"를 설명하는 대신, 겪게 만드는 한 장면이 필요해.\n\n'
             + c.next + ', 첫 장면을 뭘로 잡을까?';
         }
@@ -552,7 +556,7 @@
       ],
       data: [
         function (c) {
-          return '숫자 하나만 사람 쪽에서 보자. ' + c.d.m[0] + '가 올라도 ' + c.d.m[1] + '이 그대로면 그건 구경 온 사람이야.\n\n'
+          return '숫자 하나만 사람 쪽에서 보자. ' + josa(c.d.m[0], 'i') + ' 올라도 ' + josa(c.d.m[1], 'i') + ' 그대로면 그건 구경 온 사람이야.\n\n'
             + c.d.feel + '. 이 감정이 남아 있는 한 재방문은 안 와. 그래서 "몇 명 왔나"보다 "누가 다시 왔나"를 봐야 해.\n\n'
             + c.next + ', 다시 온 사람을 우리가 어떻게 알아볼 수 있어?';
         }
@@ -566,7 +570,7 @@
       ],
       close: [
         function (c) {
-          return '좋아. 마지막으로 사람 쪽만 남기자. 「' + c.t + '」가 살아남는 기준은 우리가 만족했는지가 아니라 ' + c.d.who + '가 다시 왔는지야.\n\n'
+          return '좋아. 마지막으로 사람 쪽만 남기자. 「' + c.t + '」가 살아남는 기준은 우리가 만족했는지가 아니라 ' + josa(c.d.who, 'i') + ' 다시 왔는지야.\n\n'
             + '첫 결과물을 보여 줄 사람 한 명을 정해 두자. 그 한 명의 반응이 우리 첫 데이터야.';
         }
       ]
@@ -577,7 +581,7 @@
       open: [
         function (c) {
           return '좋아, 구조부터 잡고 가자. 「' + c.t + '」는 세 층으로 나눠. ① 무엇을 검증할지 ② 어떤 지표로 판정할지 ③ 언제 멈출지.\n\n'
-            + '검증 대상은 ' + c.d.quick + '. 지표는 ' + c.d.m[0] + '와 ' + c.d.m[1] + '. 중단 기준은 ' + c.d.m[1] + ' 2주 연속 하락.\n\n'
+            + '검증 대상은 ' + c.d.quick + '. 지표는 ' + josa(c.d.m[0], 'gwa') + ' ' + c.d.m[1] + '. 중단 기준은 ' + c.d.m[1] + ' 2주 연속 하락.\n\n'
             + c.next + ', 이 세 층에서 빠진 층 있어?';
         }
       ],
@@ -610,7 +614,7 @@
       data: [
         function (c) {
           return '숫자를 붙이자. 이 계획의 리스크는 ' + c.d.risk + '. 확률 문제가 아니라 구조 문제야 — 한 번 크게 잃으면 회복 계산이 안 나와.\n\n'
-            + '그래서 지표는 두 개로 제한해. ' + c.d.m[0] + '와 ' + c.d.m[1] + '. 셋을 넘으면 아무도 안 봐.\n\n'
+            + '그래서 지표는 두 개로 제한해. ' + josa(c.d.m[0], 'gwa') + ' ' + c.d.m[1] + '. 셋을 넘으면 아무도 안 봐.\n\n'
             + c.next + ', 이 둘 중에 조작 가능한 건 어느 쪽이야?';
         }
       ],
@@ -647,7 +651,7 @@
       ],
       people: [
         function (c) {
-          return '사람 쪽 자료를 하나 붙이자. ' + c.d.doubt + ' — 이 질문은 검색창에도 그대로 남아 있어. 사람들은 이미 이렇게 묻고 있어.\n\n'
+          return '사람 쪽 자료를 하나 붙이자. 「' + c.d.doubt + '」 — 이 질문은 검색창에도 그대로 남아 있어. 사람들은 이미 이렇게 묻고 있어.\n\n'
             + c.d.feel + '. 그러니까 우리가 답해야 할 건 기능이 아니라 이 질문이야.\n\n'
             + c.next + ', 우리 답을 한 문장으로 만들면 뭐야?';
         }
@@ -661,19 +665,19 @@
       ],
       data: [
         function (c) {
-          return '숫자와 흐름 정리. ' + c.d.ref + '. 여기에 우리 지표 ' + c.d.m[0] + '를 붙이면 방향이 보여.\n\n'
+          return '숫자와 흐름 정리. ' + c.d.ref + '. 여기에 우리 지표 ' + josa(c.d.m[0], 'eul') + ' 붙이면 방향이 보여.\n\n'
             + '주의할 건, 이 흐름에도 이미 포화된 구간이 있다는 거야. 그 구간은 피하고 아직 비어 있는 각도부터 들어가자.\n\n'
             + c.next + ', 어느 각도가 아직 비어 있다고 봐?';
         },
         function (c) {
           return '바깥 숫자부터. 이 주제는 검색량보다 "다시 찾는 사람"이 많은 쪽이 오래가. ' + c.d.ref + '.\n\n'
-            + '그래서 ' + c.d.m[1] + '이 떨어지는데 ' + c.d.m[0] + '가 오르면 한 번 보고 마는 구조야. 그때는 각도를 바꿔야 해.\n\n'
+            + '그래서 ' + josa(c.d.m[1], 'i') + ' 떨어지는데 ' + josa(c.d.m[0], 'i') + ' 오르면 한 번 보고 마는 구조야. 그때는 각도를 바꿔야 해.\n\n'
             + c.next + ', 각도를 바꿀 여지를 지금 남겨 둘 수 있어?';
         }
       ],
       plan: [
         function (c) {
-          return '실행에 자료를 붙이자. 1주차 ' + c.d.quick + '로 현재 위치 확인, 2주차 경쟁·사례 3개 정리, 3주차 최소 실험 공개.\n\n'
+          return '실행에 자료를 붙이자. 1주차 ' + josa(c.d.quick, 'ro') + ' 현재 위치 확인, 2주차 경쟁·사례 3개 정리, 3주차 최소 실험 공개.\n\n'
             + '사례 정리는 나중에 그대로 콘텐츠가 돼. 두 번 쓰는 구조야.\n\n'
             + c.next + ', 사례 3개는 어디서 찾을까?';
         }
@@ -700,6 +704,21 @@
   }
   function fmt(text) {
     return esc(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  }
+  /* 조사 선택 — 받침에 따라 은/는·이/가·을/를·(으)로·과/와 */
+  function jongIndex(ch) {
+    var code = ch.charCodeAt(0);
+    if (code < 0xAC00 || code > 0xD7A3) return 0;
+    return (code - 0xAC00) % 28;
+  }
+  function josa(word, kind) {
+    var s = String(word == null ? '' : word);
+    var idx = jongIndex(s.charAt(s.length - 1));
+    if (kind === 'eun') return s + (idx ? '은' : '는');
+    if (kind === 'i') return s + (idx ? '이' : '가');
+    if (kind === 'eul') return s + (idx ? '을' : '를');
+    if (kind === 'gwa') return s + (idx ? '과' : '와');
+    return s + (idx && idx !== 8 ? '으로' : '로');
   }
   function hash(str) {
     var h = 2166136261;
@@ -772,7 +791,7 @@
         d: domain,
         prev: prev ? prev.name : '앞사람',
         next: next ? next.name : '다음 사람',
-        prevPoint: prevPhase ? pointOf(prevPhase, domain) : domain.quick
+        prevPoint: prevPhase ? trimPoint(pointOf(prevPhase, domain)) : domain.quick
       };
       var variants = (VOICES[me.id] && VOICES[me.id][phase.family]) || VOICES[me.id].open;
       var fn = variants[(seed + i * 7) % variants.length];
@@ -800,7 +819,7 @@
       return '한 번 만든 걸 세 번 쓰는 구조로 묶어 — ' + c.d.exp + '. 차별점은 ' + c.d.lever + '.';
     },
     luna: function (c) {
-      return c.d.who + '가 다시 올 이유 하나만 남겨. "' + c.d.doubt + '"에 답이 되면 성공이야.';
+      return josa(c.d.who, 'i') + ' 다시 올 이유 하나만 남겨. "' + c.d.doubt + '"에 답이 되면 성공이야.';
     },
     gpt: function (c) {
       return '① ' + c.d.quick + ' ② ' + c.d.m[0] + '·' + c.d.m[1] + ' 기록 ③ 2주 뒤 게이트 판정. 이 세 줄이면 충분해.';
@@ -823,7 +842,7 @@
     });
 
     var dissensusPool = [
-      { id: 'lila', text: '릴라 — 속도를 위해 규모를 줄이는 데까지만 동의. ' + m0 + '가 안 오르면 확장은 중단.' },
+      { id: 'lila', text: '릴라 — 속도를 위해 규모를 줄이는 데까지만 동의. ' + josa(m0, 'i') + ' 안 오르면 확장은 중단.' },
       { id: 'muse', text: '뮤즈 — 중단보다 형식 바꾸기를 먼저 제안. 투입을 늘리지 않는 선에서 한 번 더.' },
       { id: 'luna', text: '루나 — 기록보다 "다시 올 이유"가 먼저. 지표로 안 잡히는 부분이 남아 있다.' },
       { id: 'gpt', text: '챗GPT — 4주 판정 전에 중간 게이트를 하나 더 두자고 했지만, 2주 기록 판정으로 합의.' },
@@ -834,7 +853,7 @@
       .map(function (x) { return x.text; })
       .slice(0, 3);
 
-    return {
+    var result = {
       topic: topic,
       turns: turns,
       domain: domain.id,
@@ -857,18 +876,19 @@
         {
           no: 3, title: '기록으로 판정 — 남길 것과 접을 것', period: '4~6주차',
           owner: 'all', ownerName: '다섯 명',
-          detail: m0 + '·' + m1 + ' 두 지표가 2주 연속 상승하면 ' + domain.exp + '로 확장, 아니면 ' + domain.shrink + '로 정한다. 목표선은 ' + domain.kpi + '.'
+          detail: m0 + '·' + m1 + ' 두 지표가 2주 연속 상승하면 확장한다 — ' + domain.exp + '. 반대로 ' + josa(m1, 'i') + ' 2주 연속 떨어지면 ' + domain.shrink + '. 목표선은 ' + domain.kpi + '.'
         }
       ],
       checkpoints: [
         '매주 같은 요일에 두 지표(' + m0 + ', ' + m1 + ')를 기록한다 — 기록이 없으면 다음 판정도 없다',
-        domain.risk + ' — 이 신호가 보이면 ' + domain.shrink + '로 정한다',
+        domain.risk + ' — 이 신호가 보이면 ' + josa(domain.shrink, 'ro') + ' 정한다',
         '투입 상한(' + domain.cost + ')을 넘기면 계획을 다시 깎는다',
         domain.who + '에게 첫 결과물을 보여 주고 반응 한 줄을 받는다'
       ],
       advice: advice,
       dissensus: dissensus
     };
+    return result;
   }
 
   /* ─────────────────────────────────────────
