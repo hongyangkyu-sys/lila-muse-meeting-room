@@ -1203,8 +1203,8 @@ legend {
 
 /* ── 상태별 표시 ── */
 /* 대기 — 차분한 소프트 블루 링 */
-.seat[data-state="ready"] .seat__figure::before { opacity: .42; }
-.seat[data-state="ready"] .seat__glow { opacity: .26; }
+.seat[data-state="ready"] .seat__figure::before { opacity: .5; }
+.seat[data-state="ready"] .seat__glow { opacity: .3; }
 /* 발언 중 — 앰버 펄스 링 + 후광 */
 .seat[data-state="working"] { z-index: 3; }
 .seat[data-state="working"] .seat__figure::before {
@@ -1221,11 +1221,15 @@ legend {
 .seat[data-state="done"] .seat__figure::before { opacity: .88; }
 .seat[data-state="done"] .seat__glow { opacity: .42; }
 /* 자리 비움 — 반투명 + 그레이 */
-.seat.is-out { opacity: .58; filter: grayscale(.85); }
+.seat.is-out { opacity: .72; filter: grayscale(.95); }
 .seat.is-out .seat__bubble { opacity: 0; }
 .seat.is-out .seat__name-main { display: none; }
 .seat.is-out .seat__name-out { display: inline; }
-.seat.is-out .seat__name { background: rgba(11, 18, 31, .55); }
+.seat.is-out .seat__name {
+  background: rgba(24, 30, 42, .78);
+  box-shadow: 0 8px 16px -10px rgba(6, 10, 18, .8), 0 0 0 1px rgba(255, 255, 255, .18);
+}
+.seat.is-out .seat__name::before { box-shadow: none; }
 .seat[data-state="offline"] .seat__figure::before { opacity: 0; }
 .seat[data-state="offline"] .seat__glow { opacity: 0; }
 .office__seats.is-talking .seat:not([data-state="working"]) { opacity: .9; }
@@ -1268,6 +1272,10 @@ body.view-office .room .empty { display: none; }
 
 @container (max-width: 560px) {
   .seat__bubble { max-width: 118px; padding: .42em .58em .46em; border-radius: 11px; }
+  /* 좁은 화면에서는 대기 중 잡담 말풍선을 접어 자리와 이름표가 겹치지 않게 한다 */
+  .seat[data-state="ready"] .seat__bubble { opacity: 0; }
+  .seat__status { right: -8%; width: clamp(11px, 2.1cqw, 14px); height: clamp(11px, 2.1cqw, 14px); }
+  .seat[data-state="done"] .seat__status::before { font-size: 8px; }
   .seat__tag { font-size: .72em; }
   .seat__room { display: none; }
   .seat__name-room {
