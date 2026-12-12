@@ -599,8 +599,22 @@
     var t = el.thread;
     return t.scrollHeight - t.scrollTop - t.clientHeight < 140;
   }
+  function atPageBottom() {
+    var doc = document.documentElement;
+    return window.innerHeight + window.scrollY >= doc.scrollHeight - 240;
+  }
   function scrollDown(force) {
-    if (force || nearBottom()) el.thread.scrollTop = el.thread.scrollHeight;
+    var t = el.thread;
+    var inner = t.scrollHeight - t.clientHeight > 4;
+    if (inner) {
+      if (force || nearBottom()) t.scrollTop = t.scrollHeight;
+      return;
+    }
+    /* 모바일: 스레드가 페이지 흐름에 있을 때는 페이지를 따라 내린다 */
+    if (force || atPageBottom()) {
+      var last = t.lastElementChild;
+      if (last && last.scrollIntoView) last.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
   }
 
   function addSystem(text) {
