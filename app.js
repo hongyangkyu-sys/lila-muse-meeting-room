@@ -36,6 +36,99 @@
     }
   ];
 
+  /* ─────────────────────────────────────────
+     1-B. 미니 캐릭터 (인라인 SVG)
+     자리·말풍선·목록 어디서나 같은 그림을 쓴다. 64×64 한 칸 안에
+     굵은 선과 큰 눈으로 그려서, 자리 위 30px이든 목록 속 25px이든
+     형태가 남도록 했다.
+     ───────────────────────────────────────── */
+  var CHARACTERS = {
+    /* 릴라 — 피클 초록 'ㄹ' 몸체 + 헤드셋 */
+    lila:
+      '<svg viewBox="0 0 64 64" class="char" aria-hidden="true" focusable="false">' +
+        '<path d="M14 30.6a18 18 0 0 1 36 0" fill="none" stroke="#0b3a2b" stroke-width="3.6" stroke-linecap="round"/>' +
+        '<rect x="15.5" y="17" width="33" height="39" rx="16.5" fill="#1cc38f"/>' +
+        '<path d="M21.6 28.6c.4-3.4 2.6-6.2 5.6-7.4" fill="none" stroke="#a9f8dc" stroke-width="3" stroke-linecap="round" opacity=".8"/>' +
+        '<rect x="10.4" y="26.4" width="6.2" height="11.2" rx="3.1" fill="#0b3a2b"/>' +
+        '<rect x="47.4" y="26.4" width="6.2" height="11.2" rx="3.1" fill="#0b3a2b"/>' +
+        '<ellipse cx="26" cy="31.2" rx="2.9" ry="3.5" fill="#07251c"/>' +
+        '<ellipse cx="38" cy="31.2" rx="2.9" ry="3.5" fill="#07251c"/>' +
+        '<circle cx="27.2" cy="29.8" r="1.05" fill="#eafff7"/>' +
+        '<circle cx="39.2" cy="29.8" r="1.05" fill="#eafff7"/>' +
+        '<path d="M28.4 38.6c1.7 2.2 5.5 2.2 7.2 0" fill="none" stroke="#07251c" stroke-width="2.3" stroke-linecap="round"/>' +
+        '<path d="M26 43.6h12.4v3.6H28.6v3.6h9.8" fill="none" stroke="#bdfbe6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>' +
+      '</svg>',
+
+    /* 루나 — 코랄 톤 독자 감성 캐릭터 + 하트 */
+    luna:
+      '<svg viewBox="0 0 64 64" class="char" aria-hidden="true" focusable="false">' +
+        '<path d="M48.4 12.6c-1.2-1.8-4.1-1.1-4.1 1.2 0 1.8 2.2 3.1 4.1 4.4 1.9-1.3 4.1-2.6 4.1-4.4 0-2.3-2.9-3-4.1-1.2z" fill="#ff4f6b"/>' +
+        '<path d="M13.5 11.5l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1z" fill="#ffd76a"/>' +
+        '<rect x="15.5" y="19.5" width="33" height="36" rx="16" fill="#f4728f"/>' +
+        '<path d="M26.6 20.2c.4-4.2 4.2-6 7.2-4" fill="none" stroke="#c23e60" stroke-width="3.2" stroke-linecap="round"/>' +
+        '<path d="M21.4 29c.5-3 2.4-5.4 5-6.6" fill="none" stroke="#ffc2d2" stroke-width="3" stroke-linecap="round" opacity=".85"/>' +
+        '<ellipse cx="26" cy="32.4" rx="2.8" ry="3.3" fill="#3a0c1a"/>' +
+        '<ellipse cx="38" cy="32.4" rx="2.8" ry="3.3" fill="#3a0c1a"/>' +
+        '<circle cx="27.1" cy="31.1" r="1" fill="#fff5f8"/>' +
+        '<circle cx="39.1" cy="31.1" r="1" fill="#fff5f8"/>' +
+        '<ellipse cx="22.2" cy="38.8" rx="3.1" ry="2.1" fill="#ffb0c4"/>' +
+        '<ellipse cx="41.8" cy="38.8" rx="3.1" ry="2.1" fill="#ffb0c4"/>' +
+        '<path d="M28.8 38.4c1.6 2.4 4.8 2.4 6.4 0" fill="none" stroke="#3a0c1a" stroke-width="2.2" stroke-linecap="round"/>' +
+      '</svg>',
+
+    /* 뮤즈 — 보라 크리에이터, 별빛 눈 + 스파크 */
+    muse:
+      '<svg viewBox="0 0 64 64" class="char" aria-hidden="true" focusable="false">' +
+        '<path d="M48.6 10.8l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z" fill="#ffd76a"/>' +
+        '<path d="M14.4 15.6l1 2.3 2.3 1-2.3 1-1 2.3-1-2.3-2.3-1 2.3-1z" fill="#ffffff" opacity=".85"/>' +
+        '<rect x="15.5" y="17.5" width="33" height="38" rx="15" fill="#7c6cf5"/>' +
+        '<path d="M21.6 28.8c.5-3.4 2.8-6.2 5.8-7.4" fill="none" stroke="#c3bbff" stroke-width="3" stroke-linecap="round" opacity=".8"/>' +
+        '<ellipse cx="26" cy="31.2" rx="3.1" ry="3.7" fill="#2b1a5c"/>' +
+        '<ellipse cx="38" cy="31.2" rx="3.1" ry="3.7" fill="#2b1a5c"/>' +
+        '<path d="M24.4 27.4l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="#ffffff"/>' +
+        '<path d="M36.4 27.4l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="#ffffff"/>' +
+        '<path d="M28.4 38.6c1.7 2.4 5.5 2.4 7.2 0" fill="none" stroke="#2b1a5c" stroke-width="2.3" stroke-linecap="round"/>' +
+        '<path d="M30.6 43.6c.9 1.3 2.4 1.3 3.3 0" fill="none" stroke="#c3bbff" stroke-width="2" stroke-linecap="round" opacity=".75"/>' +
+      '</svg>',
+
+    /* 챗GPT — 에메랄드/민트 미니 로봇, 기하학 바이저 + 도면 눈금 */
+    gpt:
+      '<svg viewBox="0 0 64 64" class="char" aria-hidden="true" focusable="false">' +
+        '<path d="M32 20.6v-6.2" fill="none" stroke="#08402d" stroke-width="2.6" stroke-linecap="round"/>' +
+        '<circle cx="32" cy="12.4" r="3" fill="#0f6a4d"/>' +
+        '<circle cx="33" cy="11.4" r=".95" fill="#9ff7d5"/>' +
+        '<rect x="9.6" y="31.4" width="5.2" height="10.4" rx="2.6" fill="#0a4a35"/>' +
+        '<rect x="49.2" y="31.4" width="5.2" height="10.4" rx="2.6" fill="#0a4a35"/>' +
+        '<rect x="13.6" y="20.4" width="36.8" height="33.6" rx="11.6" fill="#dcfbef" stroke="#0a4a35" stroke-width="2.4"/>' +
+        '<rect x="19" y="28.6" width="26" height="10.4" rx="5.2" fill="#0a3a2b"/>' +
+        '<circle cx="26" cy="33.8" r="2.2" fill="#5cf5bf"/>' +
+        '<circle cx="38" cy="33.8" r="2.2" fill="#5cf5bf"/>' +
+        '<circle cx="26.8" cy="33" r=".7" fill="#eafff7"/>' +
+        '<circle cx="38.8" cy="33" r=".7" fill="#eafff7"/>' +
+        '<path d="M28.6 44.4h6.8" fill="none" stroke="#0a4a35" stroke-width="2.2" stroke-linecap="round"/>' +
+        '<path d="M23.4 48.8h17.2M23.4 51.8h8.6" fill="none" stroke="#0a4a35" stroke-width="1.4" stroke-linecap="round" opacity=".3"/>' +
+      '</svg>',
+
+    /* 제미나이 — 스카이블루 리서처, 쌍둥이 별빛 + 탐색 렌즈 */
+    gemini:
+      '<svg viewBox="0 0 64 64" class="char" aria-hidden="true" focusable="false">' +
+        '<path d="M17 11.4l1.6 3.8 3.8 1.6-3.8 1.6-1.6 3.8-1.6-3.8-3.8-1.6 3.8-1.6z" fill="#ffd76a"/>' +
+        '<path d="M45.6 15.2l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1z" fill="#bfe9ff"/>' +
+        '<rect x="15.5" y="20.4" width="33" height="35" rx="15" fill="#3ea9e0"/>' +
+        '<path d="M21.6 30.6c.5-3.2 2.6-5.8 5.4-7" fill="none" stroke="#b8e8ff" stroke-width="3" stroke-linecap="round" opacity=".8"/>' +
+        '<circle cx="42.6" cy="42.4" r="5.4" fill="#ffffff" fill-opacity=".3" stroke="#062a3d" stroke-width="2.3"/>' +
+        '<path d="M46.4 46.6l3.6 3.6" fill="none" stroke="#062a3d" stroke-width="2.6" stroke-linecap="round"/>' +
+        '<ellipse cx="25.4" cy="32.6" rx="2.7" ry="3.2" fill="#062a3d"/>' +
+        '<ellipse cx="37" cy="32.6" rx="2.7" ry="3.2" fill="#062a3d"/>' +
+        '<circle cx="26.4" cy="31.4" r=".95" fill="#eafaff"/>' +
+        '<circle cx="38" cy="31.4" r=".95" fill="#eafaff"/>' +
+        '<path d="M27.2 38.6c1.6 2.3 4.6 2.3 6.2 0" fill="none" stroke="#062a3d" stroke-width="2.2" stroke-linecap="round"/>' +
+        '<circle cx="40.8" cy="40.4" r="1.6" fill="#ffffff" opacity=".8"/>' +
+      '</svg>'
+  };
+
+  function charSVG(id) { return CHARACTERS[id] || ''; }
+
   var HOST_PROMPT = "아래 주제로 5인 AI 회의실을 열어. 5턴 / 10턴 / 15턴 중 하나로 진행해.\n\n[참가자와 역할]\n- 릴라(Pickle): 실행·비용·숫자 검증\n- 뮤즈(Meta Muse): 전략·포지셔닝·확장\n- 루나(Luna): 사용자 감정·불편·이탈\n- 챗GPT: 구조·단계·리스크\n- 제미나이(Gemini): 트렌드·외부 사례\n\n[진행 순서]\n1. 릴라가 주제와 조건을 정리한다.\n2. 다섯이 이 순서로 돌아가며 발언하고, 매 턴 앞사람 주장을 한 번은 반박한다.\n3. 마지막 턴에서 ①핵심 결론 1문장 ②3단계 실행 로드맵 ③체크포인트 3개 ④합의되지 않은 것 ⑤5인 각자의 한 줄 조언을 정리한다.\n\n[주제]\n{주제}";
 
   /* ─────────────────────────────────────────
@@ -997,6 +1090,8 @@
     motion: true,
     members: ALL_IDS.slice(),
     transcript: [],
+    speaking: null,
+    spoken: {},
     result: null,
     startedAt: 0,
     entryId: null
@@ -1069,6 +1164,7 @@
   }
 
   function setSpeaking(speaker) {
+    state.speaking = speaker || null;
     PEOPLE.forEach(function (p) {
       var node = el.personMap[p.id];
       if (node) node.classList.toggle('is-speaking', p.id === speaker);
@@ -1076,6 +1172,7 @@
       if (seat) seat.classList.toggle('is-speaking', p.id === speaker);
     });
     if (el.officeSeats) el.officeSeats.classList.toggle('is-talking', !!speaker);
+    refreshSeatStates();
   }
 
   function markParticipants(ids) {
@@ -1089,7 +1186,7 @@
 
   function avatarHTML(speaker, size) {
     var p = personById(speaker);
-    return '<span class="avatar avatar--' + p.id + (size ? ' avatar--' + size : '') + '" aria-hidden="true">' + esc(p.initial) + '</span>';
+    return '<span class="avatar avatar--' + p.id + (size ? ' avatar--' + size : '') + '" aria-hidden="true">' + charSVG(p.id) + '</span>';
   }
 
   function nearBottom() {
@@ -1222,11 +1319,20 @@
     return OFFICE_ZONES[0];
   }
 
+  /* 자리 상태 — t3-deck 상태 보드(Attention/Working/Done/Offline)를
+     오피스 자리에 그대로 옮긴 것. 색은 data-state 하나로 돌린다. */
+  var SEAT_STATES = {
+    working: { label: '발언 중' },
+    ready:   { label: '대기' },
+    done:    { label: '완료' },
+    offline: { label: '자리 비움' }
+  };
+
   function renderOffice() {
     if (!el.officeSeats) return;
     el.officeSeats.innerHTML = OFFICE_ZONES.map(function (z) {
       var p = personById(z.id);
-      return '<div class="seat seat--' + z.id + '" data-seat="' + z.id + '" ' +
+      return '<div class="seat seat--' + z.id + '" data-seat="' + z.id + '" data-state="ready" ' +
           'style="--x:' + z.x + '%;--y:' + z.y + '%" aria-label="' + esc(z.room + ' · ' + p.name) + '">' +
         '<span class="seat__glow" aria-hidden="true"></span>' +
         '<span class="seat__bubble" aria-hidden="true">' +
@@ -1234,10 +1340,14 @@
           '<span class="seat__text"></span>' +
         '</span>' +
         '<span class="seat__room" aria-hidden="true"><i></i>' + esc(z.room) + '</span>' +
-        '<span class="seat__figure"><span class="avatar avatar--' + p.id + '">' + esc(p.initial) + '</span></span>' +
+        '<span class="seat__figure">' +
+          '<span class="avatar avatar--' + p.id + '">' + charSVG(p.id) + '</span>' +
+          '<span class="seat__status" aria-hidden="true"></span>' +
+        '</span>' +
         '<span class="seat__name">' +
           '<span class="seat__name-main">' + esc(p.name) + '</span>' +
           '<span class="seat__name-room">' + esc(z.room) + '</span>' +
+          '<span class="seat__name-state">' + esc(SEAT_STATES.ready.label) + '</span>' +
           '<span class="seat__name-out">자리 비움</span>' +
         '</span>' +
       '</div>';
@@ -1245,6 +1355,40 @@
     el.seatMap = {};
     $$('.seat', el.officeSeats).forEach(function (node) {
       el.seatMap[node.getAttribute('data-seat')] = node;
+    });
+  }
+
+  function seatStateOf(id) {
+    if (state.members.indexOf(id) === -1) return 'offline';
+    if (state.speaking === id) return 'working';
+    if (state.finished) return 'done';
+    if (state.running && state.spoken[id]) return 'done';
+    return 'ready';
+  }
+
+  function refreshSeatStates() {
+    var counts = { working: 0, ready: 0, done: 0, offline: 0 };
+    OFFICE_ZONES.forEach(function (z) {
+      var kind = seatStateOf(z.id);
+      counts[kind] += 1;
+      var node = el.seatMap && el.seatMap[z.id];
+      if (!node) return;
+      if (node.getAttribute('data-state') === kind) return;
+      node.setAttribute('data-state', kind);
+      var label = node.querySelector('.seat__name-state');
+      if (label) label.textContent = SEAT_STATES[kind].label;
+    });
+    renderOfficeLegend(counts);
+  }
+
+  function renderOfficeLegend(counts) {
+    if (!el.officeLegend) return;
+    $$('.legend__item', el.officeLegend).forEach(function (item) {
+      var kind = item.getAttribute('data-legend');
+      var n = counts[kind] || 0;
+      var num = item.querySelector('b');
+      if (num) num.textContent = String(n);
+      item.classList.toggle('is-empty', n === 0);
     });
   }
 
@@ -1301,6 +1445,9 @@
     node.classList.remove('is-done');
     node.classList.add('is-show');
     setSeatBubble(line.speaker, line.turn + '턴 · ' + line.label, shortLine(line.text), true);
+    /* 발언을 마치면 그 자리는 '완료'로 넘기고, 다음 발언자가 '발언 중'이 된다 */
+    state.spoken[line.speaker] = true;
+    setSpeaking(null);
   }
 
   function shortLine(text) {
@@ -1324,6 +1471,7 @@
       if (!state.running && !state.finished) seatIdle(z.id);
     });
     updateOfficeSub();
+    refreshSeatStates();
   }
 
   function updateOfficeSub() {
@@ -1344,14 +1492,18 @@
   function officeBegin(topic, turns) {
     document.body.classList.add('is-live');
     if (el.officeSeats) el.officeSeats.classList.remove('is-talking');
+    state.spoken = {};
+    state.speaking = null;
     OFFICE_ZONES.forEach(function (z) { seatIdle(z.id); });
     if (el.officeTopic) el.officeTopic.textContent = '안건 · ' + topic;
     updateOfficeProgress(0, turns, '회의 시작');
     updateOfficeSub();
+    refreshSeatStates();
   }
 
   function officeDone() {
     if (el.officeSeats) el.officeSeats.classList.remove('is-talking');
+    state.speaking = null;
     OFFICE_ZONES.forEach(function (z) {
       var node = el.seatMap && el.seatMap[z.id];
       if (!node || node.classList.contains('is-out')) return;
@@ -1360,11 +1512,14 @@
       setSeatBubble(z.id, '결론', z.done, true);
     });
     updateOfficeSub();
+    refreshSeatStates();
   }
 
   function officeHome() {
     document.body.classList.remove('is-live');
     if (el.officeSeats) el.officeSeats.classList.remove('is-talking');
+    state.spoken = {};
+    state.speaking = null;
     syncSeats();
     updateOfficeProgress(0, state.turns, '대기 중');
     if (el.officeTopic) el.officeTopic.textContent = '안건을 입력하고 회의를 시작해 보세요';
@@ -1691,7 +1846,7 @@
   function renderPeople() {
     el.people.innerHTML = PEOPLE.map(function (p) {
       return '<div class="person person--' + p.id + '" data-person="' + p.id + '">' +
-        '<span class="avatar avatar--' + p.id + '" aria-hidden="true">' + esc(p.initial) + '</span>' +
+        '<span class="avatar avatar--' + p.id + '" aria-hidden="true">' + charSVG(p.id) + '</span>' +
         '<span class="person__meta">' +
           '<strong>' + esc(p.name) + '</strong>' +
           '<small>' + esc(p.en) + ' · ' + esc(p.role) + '</small>' +
@@ -1709,7 +1864,7 @@
       var on = state.members.indexOf(p.id) !== -1;
       return '<button type="button" class="member' + (on ? ' is-on' : '') + '" data-member="' + p.id + '" aria-pressed="' + on + '" ' +
         'title="' + esc(p.short) + '">' +
-        '<span class="avatar avatar--' + p.id + ' avatar--xs" aria-hidden="true">' + esc(p.initial) + '</span>' +
+        '<span class="avatar avatar--' + p.id + ' avatar--xs" aria-hidden="true">' + charSVG(p.id) + '</span>' +
         '<span class="member__meta"><strong>' + esc(p.name) + '</strong><small>' + esc(p.tag) + '</small></span>' +
         '<span class="member__check" aria-hidden="true">✓</span>' +
       '</button>';
@@ -1871,6 +2026,7 @@
     el.officeProgress = $('#officeProgress');
     el.officeTopic = $('#officeTopic');
     el.officeClock = $('#officeClock');
+    el.officeLegend = $('#officeLegend');
     el.motionBtn = $('#motionBtn');
     el.motionLabel = $('#motionLabel');
 

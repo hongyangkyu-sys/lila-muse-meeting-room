@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="assets/icon.svg">
 <link rel="manifest" href="manifest.webmanifest">
 <!-- 파일을 고치면 아래 ?v= 값을 올려 주세요. 캐시된 예전 파일 대신 새 파일을 받아 옵니다 -->
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 
@@ -104,6 +104,17 @@
         <span class="cam-progress" id="officeProgress">대기 중 · 0/10턴</span>
         <span class="cam-topic" id="officeTopic">안건을 입력하고 회의를 시작해 보세요</span>
       </div>
+    </div>
+
+    <!-- 상태 색상 범례 (t3-deck 상태 보드) -->
+    <div class="office__legend" id="officeLegend" aria-label="자리 상태 색상 범례">
+      <span class="legend__eyebrow">STATUS</span>
+      <ul class="legend__list">
+        <li class="legend__item legend__item--working" data-legend="working"><i aria-hidden="true"></i>발언 중<b>0</b></li>
+        <li class="legend__item legend__item--ready" data-legend="ready"><i aria-hidden="true"></i>대기<b>0</b></li>
+        <li class="legend__item legend__item--done" data-legend="done"><i aria-hidden="true"></i>완료<b>0</b></li>
+        <li class="legend__item legend__item--offline" data-legend="offline"><i aria-hidden="true"></i>자리 비음<b>0</b></li>
+      </ul>
     </div>
   </section>
 
@@ -310,6 +321,6 @@
   </div>
 </noscript>
 
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>
