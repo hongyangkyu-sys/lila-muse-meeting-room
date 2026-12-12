@@ -993,6 +993,8 @@
     topic: '',
     turns: 10,
     pace: 'calm',
+    view: 'basic',
+    motion: true,
     members: ALL_IDS.slice(),
     transcript: [],
     result: null,
@@ -1009,7 +1011,8 @@
   function savePrefs() {
     try {
       localStorage.setItem(PREF_KEY, JSON.stringify({
-        turns: state.turns, pace: state.pace, members: state.members
+        turns: state.turns, pace: state.pace, members: state.members,
+        view: state.view, motion: state.motion
       }));
     } catch (e) {}
   }
@@ -1062,19 +1065,25 @@
     el.turnTotal.textContent = String(total);
     el.meterLabel.textContent = label || '대기 중';
     el.meterFill.style.width = total ? Math.min(100, (index / total) * 100) + '%' : '0%';
+    updateOfficeProgress(index, total, label);
   }
 
   function setSpeaking(speaker) {
     PEOPLE.forEach(function (p) {
       var node = el.personMap[p.id];
       if (node) node.classList.toggle('is-speaking', p.id === speaker);
+      var seat = el.seatMap && el.seatMap[p.id];
+      if (seat) seat.classList.toggle('is-speaking', p.id === speaker);
     });
+    if (el.officeSeats) el.officeSeats.classList.toggle('is-talking', !!speaker);
   }
 
   function markParticipants(ids) {
     PEOPLE.forEach(function (p) {
       var node = el.personMap[p.id];
       if (node) node.classList.toggle('is-out', ids.indexOf(p.id) === -1);
+      var seat = el.seatMap && el.seatMap[p.id];
+      if (seat) seat.classList.toggle('is-out', ids.indexOf(p.id) === -1);
     });
   }
 
@@ -1155,6 +1164,7 @@
     state.result = null;
     state.finished = false;
     state.skip = false;
+    officeHome();
   }
 
   function wait(ms) {
@@ -1184,6 +1194,190 @@
   }
 
   /* ─────────────────────────────────────────
+     10-B. 오피스 뷰
+     좌표는 assets/office-bg.png (1045×733) 안의 % 비율 — 배경과 같은 비율의
+     무대 위에 절대 배치하므로 화면 폭이 바뀜도 자리가 어긋나지 않는다.
+     ───────────────────────────────────────── */
+  var OFFICE_ZONES = [
+    { id: 'lila',   room: '지휘실',     x: 31.6, y: 59.3, idle: '준비 완료', done: '결론 정리' },
+    { id: 'muse',   room: '전략실',     x: 60.8, y: 43.7, idle: '주제만 줘', done: '방향 확정' },
+    { id: 'luna',   room: '독자라운지', x: 86.1, y: 61.4, idle: '사람부터', done: '다시 올 이유' },
+    { id: 'gpt',    room: '설계실',     x: 46.4, y: 38.9, idle: '구조 준비', done: '게이트 셋' },
+    { id: 'gemini', room: '자료실',     x: 48.3, y: 78.4, idle: '자료 준비', done: '외부 흐름' }
+  ];
+
+  function zoneOf(id) {
+    for (var i = 0; i < OFFICE_ZONES.length; i++) {
+      if (OFFICE_ZONES[i].id === id) return OFFICE_ZONES[i];
+    }
+    return OFFICE_ZONES[0];
+  }
+
+  function renderOffice() {
+    if (!el.officeSeats) return;
+    el.officeSeats.innerHTML = OFFICE_ZONES.map(function (z) {
+      var p = personById(z.id);
+      return '<div class="seat seat--' + z.id + '" data-seat="' + z.id + '" ' +
+          'style="--x:' + z.x + '%;--y:' + z.y + '%" aria-label="' + esc(z.room + ' · ' + p.name) + '">' +
+        '<span class="seat__glow" aria-hidden="true"></span>' +
+        '<span class="seat__bubble" aria-hidden="true">' +
+          '<b class="seat__tag" hidden></b>' +
+          '<span class="seat__text"></span>' +
+        '</span>' +
+        '<span class="seat__room" aria-hidden="true"><i></i>' + esc(z.room) + '</span>' +
+        '<span class="seat__figure"><span class="avatar avatar--' + p.id + '">' + esc(p.initial) + '</span></span>' +
+        '<span class="seat__name">' +
+          '<span class="seat__name-main">' + esc(p.name) + '</span>' +
+          '<span class="seat__name-out">자리 비움</span>' +
+        '</span>' +
+      '</div>';
+    }).join('');
+    el.seatMap = {};
+    $$('.seat', el.officeSeats).forEach(function (node) {
+      el.seatMap[node.getAttribute('data-seat')] = node;
+    });
+  }
+
+  function seatBubble(id) {
+    var node = el.seatMap && el.seatMap[id];
+    return node ? node.querySelector('.seat__bubble') : null;
+  }
+
+  function setSeatBubble(id, tag, text, show) {
+    var node = el.seatMap && el.seatMap[id];
+    var bubble = seatBubble(id);
+    if (!node || !bubble) return;
+    var tagEl = bubble.querySelector('.seat__tag');
+    var textEl = bubble.querySelector('.seat__text');
+    if (tagEl) { tagEl.textContent = tag || ''; tagEl.hidden = !tag; }
+    if (textEl) textEl.textContent = text || '';
+    node.classList.toggle('is-show', !!show);
+  }
+
+  function seatIdle(id) {
+    var node = el.seatMap && el.seatMap[id];
+    if (!node) return;
+    node.classList.remove('is-speaking', 'is-typing');
+    setSeatBubble(id, '', zoneOf(id).idle, true);
+  }
+
+  function seatTyping(id) {
+    var node = el.seatMap && el.seatMap[id];
+    var bubble = seatBubble(id);
+    if (!node || !bubble) return;
+    var tagEl = bubble.querySelector('.seat__tag');
+    var textEl = bubble.querySelector('.seat__text');
+    if (tagEl) { tagEl.textContent = ''; tagEl.hidden = true; }
+    if (textEl) textEl.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
+    node.classList.remove('is-typing');
+    void node.offsetWidth;
+    node.classList.add('is-show', 'is-typing');
+  }
+
+  function seatSay(line) {
+    var node = el.seatMap && el.seatMap[line.speaker];
+    if (!node) return;
+    node.classList.remove('is-typing');
+    node.classList.add('is-show');
+    setSeatBubble(line.speaker, line.turn + '턴 · ' + line.label, shortLine(line.text), true);
+  }
+
+  function shortLine(text) {
+    var t = String(text || '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
+    var m = t.match(/^[\s\S]{6,120}?(?:다\.|\.|!|\?)(?=\s|$)/);
+    var s = m ? m[0] : t;
+    if (s.length > 96) s = s.slice(0, 94).replace(/[\s,·、]+$/, '') + '…';
+    return s;
+  }
+
+  function syncSeats() {
+    OFFICE_ZONES.forEach(function (z) {
+      var node = el.seatMap && el.seatMap[z.id];
+      if (!node) return;
+      var on = state.members.indexOf(z.id) !== -1;
+      node.classList.toggle('is-out', !on);
+      if (!on) {
+        node.classList.remove('is-show', 'is-speaking', 'is-typing');
+        return;
+      }
+      if (!state.running && !state.finished) seatIdle(z.id);
+    });
+    updateOfficeSub();
+  }
+
+  function updateOfficeSub() {
+    if (!el.officeSub) return;
+    var n = state.members.length;
+    el.officeSub.textContent = 'KYU님의 5인 AI 오피스 · ' +
+      (state.running ? '회의 중' : (state.finished ? '회의 종료' : n + '명 근무 중')) + ' · CAM 01';
+  }
+
+  function updateOfficeProgress(index, total, label) {
+    if (!el.officeProgress) return;
+    var parts = [];
+    if (label && label !== '대기 중') parts.push(label);
+    else parts.push('대기 중');
+    parts.push(index + '/' + total + '턴');
+    el.officeProgress.textContent = parts.join(' · ');
+  }
+
+  function officeBegin(topic, turns) {
+    document.body.classList.add('is-live');
+    if (el.officeSeats) el.officeSeats.classList.remove('is-talking');
+    OFFICE_ZONES.forEach(function (z) { seatIdle(z.id); });
+    if (el.officeTopic) el.officeTopic.textContent = '안건 · ' + topic;
+    updateOfficeProgress(0, turns, '회의 시작');
+    updateOfficeSub();
+  }
+
+  function officeDone() {
+    if (el.officeSeats) el.officeSeats.classList.remove('is-talking');
+    OFFICE_ZONES.forEach(function (z) {
+      var node = el.seatMap && el.seatMap[z.id];
+      if (!node || node.classList.contains('is-out')) return;
+      node.classList.remove('is-speaking', 'is-typing');
+      setSeatBubble(z.id, '결론', z.done, true);
+    });
+    updateOfficeSub();
+  }
+
+  function officeHome() {
+    document.body.classList.remove('is-live');
+    if (el.officeSeats) el.officeSeats.classList.remove('is-talking');
+    syncSeats();
+    updateOfficeProgress(0, state.turns, '대기 중');
+    if (el.officeTopic) el.officeTopic.textContent = '안건을 입력하고 회의를 시작해 보세요';
+  }
+
+  function officeClockTick() {
+    if (!el.officeClock) return;
+    var d = new Date();
+    el.officeClock.textContent = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+      ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  }
+
+  function setView(view) {
+    state.view = view === 'office' ? 'office' : 'basic';
+    var office = state.view === 'office';
+    if (el.office) el.office.hidden = !office;
+    document.body.classList.toggle('view-office', office);
+    $$('.viewswitch__btn').forEach(function (btn) {
+      var on = btn.getAttribute('data-view') === state.view;
+      btn.classList.toggle('is-on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    savePrefs();
+  }
+
+  function setMotion(on) {
+    state.motion = !!on;
+    document.body.classList.toggle('motion-off', !state.motion);
+    if (el.motionBtn) el.motionBtn.setAttribute('aria-pressed', state.motion ? 'true' : 'false');
+    if (el.motionLabel) el.motionLabel.textContent = state.motion ? '모션 ON' : '모션 OFF';
+    savePrefs();
+  }
+
+  /* ─────────────────────────────────────────
      11. 회의 실행
      ───────────────────────────────────────── */
   async function runMeeting(topic, turns, memberIds) {
@@ -1205,23 +1399,30 @@
     el.thread.innerHTML = '';
     el.roomFoot.hidden = true;
     setMeter(0, turns, '회의 시작');
-    el.room.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (state.view === 'office') {
+      if (el.office) el.office.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      el.room.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
 
     var built = buildScript(topic, turns, memberIds);
     state.members = built.members.map(function (p) { return p.id; });
     markParticipants(state.members);
+    officeBegin(topic, turns);
     addSystem('회의 개시 · ' + turns + '턴 · 참석 ' + built.members.length + '명 · 안건 「' + topic + '」');
 
     for (var i = 0; i < built.lines.length; i++) {
       var line = built.lines[i];
       setMeter(i, turns, line.turn + '턴 · ' + line.label);
       setSpeaking(line.speaker);
+      seatTyping(line.speaker);
       var bubble = addTyping(line.speaker);
       await wait(thinkTime(line.text));
       if (state.runId !== runId) return;
       bubble.remove();
       addMessage(line);
       state.transcript.push(line);
+      seatSay(line);
     }
 
     var elapsed = Date.now() - state.startedAt;
@@ -1250,6 +1451,7 @@
     el.skipBtn.hidden = true;
     el.roomFoot.hidden = false;
     el.footNote.textContent = turns + '턴 회의 완료 · ' + elapsedLabel(elapsed);
+    officeDone();
 
     await wait(320);
     if (state.runId !== runId) return;
@@ -1512,6 +1714,7 @@
     }
     renderMembers();
     savePrefs();
+    syncSeats();
   }
 
   /* ─────────────────────────────────────────
@@ -1638,6 +1841,14 @@
     el.confetti = $('#confetti');
     el.copyBtn = $('#copyBtn');
     el.downloadBtn = $('#downloadBtn');
+    el.office = $('#office');
+    el.officeSub = $('#officeSub');
+    el.officeSeats = $('#officeSeats');
+    el.officeProgress = $('#officeProgress');
+    el.officeTopic = $('#officeTopic');
+    el.officeClock = $('#officeClock');
+    el.motionBtn = $('#motionBtn');
+    el.motionLabel = $('#motionLabel');
 
     renderPeople();
     EMPTY_HTML = el.thread.innerHTML;
@@ -1658,6 +1869,22 @@
     }
     renderMembers();
     el.turnTotal.textContent = String(state.turns);
+
+    /* 오피스 뷰 · 모션 */
+    renderOffice();
+    var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    setMotion(typeof p.motion === 'boolean' ? p.motion : !reduceMotion);
+    setView(p.view === 'office' ? 'office' : 'basic');
+    officeHome();
+    officeClockTick();
+    setInterval(officeClockTick, 1000);
+
+    $$('.viewswitch__btn').forEach(function (btn) {
+      btn.addEventListener('click', function () { setView(btn.getAttribute('data-view')); });
+    });
+    if (el.motionBtn) {
+      el.motionBtn.addEventListener('click', function () { setMotion(!state.motion); });
+    }
 
     /* 칩 */
     el.chips.innerHTML = CHIPS.map(function (t, i) {

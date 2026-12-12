@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="assets/icon.svg">
 <link rel="manifest" href="manifest.webmanifest">
 <!-- 파일을 고치면 아래 ?v= 값을 올려 주세요. 캐시된 예전 파일 대신 새 파일을 받아 옵니다 -->
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 
@@ -52,6 +52,60 @@
 </header>
 
 <main class="wrap">
+
+  <!-- ── 보기 전환 ── -->
+  <div class="viewbar" role="group" aria-label="화면 보기 선택">
+    <div class="viewswitch">
+      <button type="button" class="viewswitch__btn is-on" data-view="basic" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.4" y="5" width="17.2" height="13" rx="3"/><path d="M7 18v2M17 18v2"/></svg>
+        기본 회의실
+      </button>
+      <button type="button" class="viewswitch__btn" data-view="office" aria-pressed="false">
+        <span class="viewswitch__emoji" aria-hidden="true">🏢</span>
+        오피스 뷰
+      </button>
+    </div>
+  </div>
+
+  <!-- ── 오피스 뷰 ── -->
+  <section class="office card" id="office" aria-label="오피스 뷰" hidden>
+    <div class="office__head">
+      <span class="office__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M4 20.5h16M6 20.5V9.2l6-4.2 6 4.2v11.3"/><path d="M9.9 20.5v-5.6h4.2v5.6"/><path d="M12 3.2V1.6"/></svg>
+      </span>
+      <span class="office__title">
+        <strong>비주얼 라이트 오피스</strong>
+        <small id="officeSub">KYU님의 5인 AI 오피스 · 5명 근무 중 · CAM 01</small>
+      </span>
+      <button type="button" class="motion-toggle" id="motionBtn" aria-pressed="true" aria-label="모션 효과 켜기·끄기">
+        <span class="motion-toggle__track" aria-hidden="true"><i></i></span>
+        <span class="motion-toggle__label" id="motionLabel">모션 ON</span>
+      </button>
+    </div>
+
+    <div class="office__frame">
+      <div class="cam-head">
+        <span class="cam-rec"><i class="cam-rec__dot" aria-hidden="true"></i>REC<span class="cam-rec__bar">|</span>CAM 01</span>
+        <time class="cam-clock" id="officeClock">----. --. -- --:--:--</time>
+      </div>
+
+      <div class="office__stage" id="officeStage">
+        <div class="office__bg" role="img" aria-label="밝은 아이소메트릭 5인 AI 오피스 — 지휘실·전략실·독자라운지·설계실·자료실"></div>
+        <div class="office__seats" id="officeSeats"></div>
+        <span class="cam-corner cam-corner--tl" aria-hidden="true"></span>
+        <span class="cam-corner cam-corner--tr" aria-hidden="true"></span>
+        <span class="cam-corner cam-corner--bl" aria-hidden="true"></span>
+        <span class="cam-corner cam-corner--br" aria-hidden="true"></span>
+      </div>
+
+      <div class="cam-foot">
+        <span class="cam-live"><i aria-hidden="true"></i>LIVE</span>
+        <span class="cam-wave" aria-hidden="true"><b></b><b></b><b></b><b></b></span>
+        <span class="cam-progress" id="officeProgress">대기 중 · 0/10턴</span>
+        <span class="cam-topic" id="officeTopic">안건을 입력하고 회의를 시작해 보세요</span>
+      </div>
+    </div>
+  </section>
 
   <!-- ── 회의 설정 ── -->
   <section class="setup card" id="setup" aria-label="회의 설정">
@@ -256,6 +310,6 @@
   </div>
 </noscript>
 
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
