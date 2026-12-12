@@ -1107,10 +1107,19 @@
       if (force || nearBottom()) t.scrollTop = t.scrollHeight;
       return;
     }
+    /* 오피스 뷰에서는 무대를 보고 있으므로 페이지를 채팅 쪽으로 끌어내리지 않는다 */
+    if (state.view === 'office') return;
     if (force || atPageBottom()) {
       var last = t.lastElementChild;
       if (last && last.scrollIntoView) last.scrollIntoView({ behavior: 'smooth', block: 'end' });
     }
+  }
+
+  function scrollSheetTop(node) {
+    if (!node) return;
+    var top = node.getBoundingClientRect().top + window.scrollY - 74;
+    try { window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); }
+    catch (e) { window.scrollTo(0, Math.max(0, top)); }
   }
 
   function addSystem(text) {
@@ -1412,7 +1421,7 @@
     el.roomFoot.hidden = true;
     setMeter(0, turns, '회의 시작');
     if (state.view === 'office') {
-      if (el.office) el.office.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      scrollSheetTop(el.office);
     } else {
       el.room.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
