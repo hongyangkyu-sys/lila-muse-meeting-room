@@ -873,8 +873,15 @@
   function openModal(modal) {
     modal.hidden = false;
     document.body.style.overflow = 'hidden';
-    var focusable = modal.querySelector('button, [href], input');
-    if (focusable) setTimeout(function () { focusable.focus(); }, 60);
+    var scroller = modal.querySelector('.modal__scroll');
+    if (scroller) scroller.scrollTop = 0;
+    var panel = modal.querySelector('.modal__panel');
+    if (panel) {
+      panel.setAttribute('tabindex', '-1');
+      setTimeout(function () {
+        try { panel.focus({ preventScroll: true }); } catch (e) { panel.focus(); }
+      }, 60);
+    }
   }
   function closeModal(modal) {
     modal.hidden = true;
