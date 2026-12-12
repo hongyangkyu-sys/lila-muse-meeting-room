@@ -932,14 +932,14 @@
     el.clearHistoryBtn.hidden = false;
     el.historyList.innerHTML = list.map(function (item) {
       var d = new Date(item.when);
-      return '<li>' +
+      return '<li class="history-row">' +
         '<button type="button" class="history-item" data-id="' + esc(item.id) + '">' +
           '<span class="history-item__main">' +
             '<span class="history-item__topic">' + esc(item.topic) + '</span>' +
             '<span class="history-item__meta">' + dateLabel(d) + ' · ' + item.turns + '턴</span>' +
           '</span>' +
-          '<span class="history-item__del" role="button" tabindex="0" data-del="' + esc(item.id) + '" aria-label="삭제">✕</span>' +
         '</button>' +
+        '<button type="button" class="history-item__del" data-del="' + esc(item.id) + '" aria-label="이 회의 삭제">✕</button>' +
       '</li>';
     }).join('');
   }
