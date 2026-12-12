@@ -1228,6 +1228,7 @@
         '<span class="seat__figure"><span class="avatar avatar--' + p.id + '">' + esc(p.initial) + '</span></span>' +
         '<span class="seat__name">' +
           '<span class="seat__name-main">' + esc(p.name) + '</span>' +
+          '<span class="seat__name-room">' + esc(z.room) + '</span>' +
           '<span class="seat__name-out">자리 비움</span>' +
         '</span>' +
       '</div>';
@@ -1257,19 +1258,28 @@
   function seatIdle(id) {
     var node = el.seatMap && el.seatMap[id];
     if (!node) return;
-    node.classList.remove('is-speaking', 'is-typing');
+    node.classList.remove('is-speaking', 'is-typing', 'is-done');
     setSeatBubble(id, '', zoneOf(id).idle, true);
+  }
+
+  function hideSeatBubbles(exceptId) {
+    OFFICE_ZONES.forEach(function (z) {
+      if (z.id === exceptId) return;
+      var node = el.seatMap && el.seatMap[z.id];
+      if (node) node.classList.remove('is-show', 'is-typing');
+    });
   }
 
   function seatTyping(id) {
     var node = el.seatMap && el.seatMap[id];
     var bubble = seatBubble(id);
     if (!node || !bubble) return;
+    hideSeatBubbles(id);
     var tagEl = bubble.querySelector('.seat__tag');
     var textEl = bubble.querySelector('.seat__text');
     if (tagEl) { tagEl.textContent = ''; tagEl.hidden = true; }
     if (textEl) textEl.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
-    node.classList.remove('is-typing');
+    node.classList.remove('is-typing', 'is-done');
     void node.offsetWidth;
     node.classList.add('is-show', 'is-typing');
   }
@@ -1277,7 +1287,9 @@
   function seatSay(line) {
     var node = el.seatMap && el.seatMap[line.speaker];
     if (!node) return;
+    hideSeatBubbles(line.speaker);
     node.classList.remove('is-typing');
+    node.classList.remove('is-done');
     node.classList.add('is-show');
     setSeatBubble(line.speaker, line.turn + '턴 · ' + line.label, shortLine(line.text), true);
   }
@@ -1314,11 +1326,10 @@
 
   function updateOfficeProgress(index, total, label) {
     if (!el.officeProgress) return;
-    var parts = [];
-    if (label && label !== '대기 중') parts.push(label);
-    else parts.push('대기 중');
-    parts.push(index + '/' + total + '턴');
-    el.officeProgress.textContent = parts.join(' · ');
+    var m = /^(\d+)턴/.exec(label || '');
+    var n = m ? Number(m[1]) : index;
+    var phase = (label || '').replace(/^\d+턴\s*·\s*/, '');
+    el.officeProgress.textContent = n + '/' + total + '턴 · ' + (phase || '대기 중');
   }
 
   function officeBegin(topic, turns) {
@@ -1336,6 +1347,7 @@
       var node = el.seatMap && el.seatMap[z.id];
       if (!node || node.classList.contains('is-out')) return;
       node.classList.remove('is-speaking', 'is-typing');
+      node.classList.add('is-done');
       setSeatBubble(z.id, '결론', z.done, true);
     });
     updateOfficeSub();
