@@ -1270,6 +1270,12 @@ body.view-office .room .empty { display: none; }
   .seat[data-state="offline"] .seat__name-state { display: none; }
 }
 
+/* 아주 좁은 화면에서는 이름표를 이름만 남겨 자리끼리 겹치지 않게 한다 */
+@container (max-width: 420px) {
+  .seat__name { padding: .2em .46em .22em; font-size: 8.4px; gap: .28em; }
+  .seat__name-room { display: none; }
+}
+
 @container (max-width: 560px) {
   .seat__bubble { max-width: 118px; padding: .42em .58em .46em; border-radius: 11px; }
   /* 좁은 화면에서는 대기 중 잡담 말풍선을 접어 자리와 이름표가 겹치지 않게 한다 */
