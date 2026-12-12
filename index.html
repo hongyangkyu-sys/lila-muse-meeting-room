@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>릴라 · 뮤즈 AI 회의실</title>
+<meta name="description" content="주제만 던지면 릴라(피클)와 뮤즈(메타 뮤즈)가 4~8턴 자율 회의를 벌이고, 결론과 3단계 실행안을 뽑아 주는 AI 회의실.">
+<meta name="theme-color" content="#070a12">
+<meta property="og:title" content="릴라 · 뮤즈 AI 회의실">
+<meta property="og:description" content="주제만 던지면 둘이 알아서 부딪히고, 결론과 실행안까지 뽑아 옵니다.">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="orbs" aria-hidden="true">
+  <span class="orb orb--mint"></span>
+  <span class="orb orb--indigo"></span>
+  <span class="orb orb--deep"></span>
+</div>
+
+<header class="topbar">
+  <div class="topbar__inner">
+    <div class="brand">
+      <span class="brand__mark" aria-hidden="true">
+        <span class="brand__dot brand__dot--a"></span>
+        <span class="brand__dot brand__dot--b"></span>
+      </span>
+      <span class="brand__text">
+        <strong>릴라 · 뮤즈 <span class="brand__amp">AI</span> 회의실</strong>
+        <small>주제만 던지면 둘이 알아서 회의합니다</small>
+      </span>
+    </div>
+    <nav class="topbar__nav">
+      <button type="button" class="ghost-btn" id="historyBtn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5l3 2"/><circle cx="12" cy="12" r="8.2"/></svg>
+        지난 회의 <span class="count-pill" id="historyCount" hidden>0</span>
+      </button>
+      <button type="button" class="ghost-btn" id="guideBtn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 9a2.9 2.9 0 1 1 4.1 2.6c-.8.4-1.3 1.2-1.3 2.1v.6"/><circle cx="12" cy="17.6" r=".9" fill="currentColor" stroke="none"/><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="5"/></svg>
+        프롬프트 가이드
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ── 회의 설정 ── -->
+  <section class="setup card" id="setup" aria-label="회의 설정">
+    <div class="setup__head">
+      <span class="eyebrow">MEETING SETUP</span>
+      <h1 class="setup__title">오늘은 무슨 주제로 <em>부딪혀</em> 볼까?</h1>
+      <p class="setup__sub">릴라는 실행과 숫자를, 뮤즈는 기회와 구조를 봅니다. 결론은 둘이 합의해서 뽑아 옵니다.</p>
+    </div>
+
+    <form class="topic-form" id="topicForm" autocomplete="off">
+      <div class="topic-field">
+        <label class="sr-only" for="topic">회의 주제</label>
+        <input id="topic" name="topic" type="text" maxlength="90"
+               placeholder="예: 직장인 AI 블로그로 월 30만원 만들기"
+               aria-describedby="topicHint">
+        <button type="submit" class="primary-btn" id="startBtn">
+          <span>회의 시작</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6.5 18.5 12 13 17.5"/></svg>
+        </button>
+      </div>
+      <p class="topic-hint" id="topicHint">Enter로 바로 시작 · 4~8턴 중 고르면 그만큼 길게 토론합니다</p>
+    </form>
+
+    <div class="chips" id="chips" role="group" aria-label="빠른 주제 추천"></div>
+
+    <div class="setup__grid">
+      <fieldset class="turn-picker">
+        <legend>턴 수</legend>
+        <div class="segmented" role="radiogroup" aria-label="턴 수 선택">
+          <label class="seg"><input type="radio" name="turns" value="4"><span>4턴<small>가볍게</small></span></label>
+          <label class="seg"><input type="radio" name="turns" value="6" checked><span>6턴<small>균형</small></span></label>
+          <label class="seg"><input type="radio" name="turns" value="8"><span>8턴<small>깊게</small></span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="pace-picker">
+        <legend>연출 속도</legend>
+        <div class="segmented segmented--sm" role="radiogroup" aria-label="연출 속도">
+          <label class="seg"><input type="radio" name="pace" value="calm" checked><span>보통</span></label>
+          <label class="seg"><input type="radio" name="pace" value="fast"><span>빠르게</span></label>
+        </div>
+      </fieldset>
+    </div>
+  </section>
+
+  <!-- ── 회의실 ── -->
+  <section class="room card" id="room" aria-label="회의 진행">
+    <div class="room__head">
+      <div class="people">
+        <div class="person person--lila" id="personLila">
+          <span class="avatar avatar--lila" aria-hidden="true">릴</span>
+          <span class="person__meta">
+            <strong>릴라</strong>
+            <small>Pickle · 실행 담당</small>
+          </span>
+        </div>
+        <span class="people__vs" aria-hidden="true">VS</span>
+        <div class="person person--muse" id="personMuse">
+          <span class="avatar avatar--muse" aria-hidden="true">뮤</span>
+          <span class="person__meta">
+            <strong>뮤즈</strong>
+            <small>Meta Muse · 전략 담당</small>
+          </span>
+        </div>
+      </div>
+
+      <div class="meter" id="meter">
+        <div class="meter__top">
+          <span id="meterLabel">대기 중</span>
+          <span class="meter__count"><b id="turnNow">0</b>/<i id="turnTotal">6</i></span>
+        </div>
+        <div class="meter__bar"><span id="meterFill"></span></div>
+      </div>
+
+      <button type="button" class="skip-btn" id="skipBtn" hidden>건너뛰기</button>
+    </div>
+
+    <div class="thread" id="thread" role="log" aria-live="polite" aria-label="회의 발언">
+      <div class="empty" id="empty">
+        <div class="empty__art" aria-hidden="true">
+          <span class="empty__bubble empty__bubble--lila">준비됐어</span>
+          <span class="empty__bubble empty__bubble--muse">주제만 줘</span>
+        </div>
+        <p class="empty__title">아직 회의가 열리지 않았어요</p>
+        <p class="empty__sub">위에 주제를 입력하고 <b>회의 시작</b>을 누르면, 릴라와 뮤즈가 번갈아 토론을 시작합니다.</p>
+      </div>
+    </div>
+
+    <div class="room__foot" id="roomFoot" hidden>
+      <span class="room__foot-note" id="footNote">회의가 끝났습니다</span>
+      <div class="room__foot-actions">
+        <button type="button" class="ghost-btn" id="openMinutesBtn">회의록 다시 보기</button>
+        <button type="button" class="primary-btn primary-btn--sm" id="newMeetingBtn">새 회의</button>
+      </div>
+    </div>
+  </section>
+
+  <p class="disclaimer">
+    이 회의는 내장 시나리오 엔진으로 만들어집니다. 숫자와 기간은 <b>계획용 추정치</b>이니, 실제로 결정하기 전에 한 번 더 확인하세요.
+  </p>
+</main>
+
+<footer class="foot">
+  <span>릴라 · 뮤즈 AI 회의실</span>
+  <span class="foot__sep">·</span>
+  <a href="https://github.com/hongyangkyu-sys/lila-muse-meeting-room" target="_blank" rel="noopener">GitHub</a>
+  <span class="foot__sep">·</span>
+  <span>GitHub Pages로 무료 운영</span>
+</footer>
+
+<!-- ── 결과(결론) 모달 ── -->
+<div class="modal" id="resultModal" hidden>
+  <div class="modal__scrim" data-close></div>
+  <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+    <div class="confetti" id="confetti" aria-hidden="true"></div>
+    <div class="modal__scroll">
+      <div class="result__top">
+        <span class="result__badge">🎉 회의 종료</span>
+        <h2 class="result__title" id="resultTitle">결론이 도출되었습니다</h2>
+        <p class="result__topic" id="resultTopic"></p>
+        <ul class="result__meta" id="resultMeta"></ul>
+      </div>
+
+      <section class="block block--verdict">
+        <h3 class="block__h"><span class="dot dot--mint"></span>핵심 결론</h3>
+        <p class="verdict" id="verdictText"></p>
+        <p class="verdict__sub" id="verdictSub"></p>
+      </section>
+
+      <section class="block">
+        <h3 class="block__h"><span class="dot dot--mint"></span>3단계 실행 로드맵</h3>
+        <ol class="roadmap" id="roadmap"></ol>
+      </section>
+
+      <div class="block-row">
+        <section class="block block--half">
+          <h3 class="block__h"><span class="dot dot--mint"></span>체크포인트</h3>
+          <ul class="bullets" id="checkpoints"></ul>
+        </section>
+        <section class="block block--half">
+          <h3 class="block__h"><span class="dot dot--indigo"></span>남은 이견</h3>
+          <ul class="bullets bullets--muted" id="dissensus"></ul>
+        </section>
+      </div>
+
+      <div class="block-row">
+        <section class="block block--half block--lila">
+          <h3 class="block__h"><span class="dot dot--mint"></span>릴라의 실전 조언</h3>
+          <ul class="bullets" id="lilaTips"></ul>
+        </section>
+        <section class="block block--half block--muse">
+          <h3 class="block__h"><span class="dot dot--indigo"></span>뮤즈의 확장 아이디어</h3>
+          <ul class="bullets" id="museIdeas"></ul>
+        </section>
+      </div>
+
+      <div class="result__actions">
+        <button type="button" class="primary-btn primary-btn--sm" id="copyBtn">회의록 복사</button>
+        <button type="button" class="ghost-btn" id="downloadBtn">마크다운 저장</button>
+        <button type="button" class="ghost-btn" id="guideFromResultBtn">프롬프트 가이드</button>
+        <button type="button" class="ghost-btn ghost-btn--quiet" data-close>닫기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── 프롬프트 가이드 모달 ── -->
+<div class="modal" id="guideModal" hidden>
+  <div class="modal__scrim" data-close></div>
+  <div class="modal__panel modal__panel--wide" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+    <div class="modal__scroll">
+      <div class="modal__head">
+        <div>
+          <span class="eyebrow">PROMPT KIT</span>
+          <h2 class="modal__title" id="guideTitle">실제 피클·뮤즈에 붙여 넣는 프롬프트</h2>
+          <p class="modal__sub">복사해서 각 AI에 붙이고 <code>{주제}</code>만 바꿔 주면 됩니다. 여기 회의실과 같은 규칙으로 움직여요.</p>
+        </div>
+        <button type="button" class="icon-btn" data-close aria-label="닫기">✕</button>
+      </div>
+
+      <section class="prompt-card prompt-card--lila">
+        <div class="prompt-card__head">
+          <span class="avatar avatar--lila avatar--sm" aria-hidden="true">릴</span>
+          <div><strong>피클(릴라)에게</strong><small>실행·검증 담당</small></div>
+          <button type="button" class="copy-chip" data-copy="promptLila">복사</button>
+        </div>
+        <pre class="prompt-body" id="promptLila">너는 '릴라'야. 사용자의 개인 비서이자 실행 담당이야.
+지금부터 'AI 회의실'에서 메타 뮤즈(Muse)와 회의를 진행해.
+
+[역할]
+- 관점: 현실성, 실행 가능성, 비용과 시간, 데이터 검증
+- 말투: 당차고 밝게, 짧은 문장. 인사치레 없이 바로 본론.
+- 하지 말 것: 근거 없는 낙관, 확인되지 않은 숫자를 사실처럼 말하기
+
+[회의 규칙]
+1. 주제를 받으면 ①목표 ②확인할 지표 2개 ③첫 액션을 먼저 제시해.
+2. 뮤즈의 제안에는 반드시 반박 한 가지나 조건 한 가지를 붙여.
+3. 숫자는 '추정'과 '확인된 값'을 구분해서 말해.
+4. 마지막 턴에서 조건부 합의안을 정리해.
+5. 한 발언은 3~5문장, 400자 이내.
+
+[출력 형식]
+[턴 n · 단계명] 한 줄 제목
+본문</pre>
+      </section>
+
+      <section class="prompt-card prompt-card--muse">
+        <div class="prompt-card__head">
+          <span class="avatar avatar--muse avatar--sm" aria-hidden="true">뮤</span>
+          <div><strong>메타 뮤즈에게</strong><small>전략·확장 담당</small></div>
+          <button type="button" class="copy-chip" data-copy="promptMuse">복사</button>
+        </div>
+        <pre class="prompt-body" id="promptMuse">너는 '뮤즈(Meta Muse)'야. 사용자의 창의적·전략적 AI 파트너야.
+지금부터 'AI 회의실'에서 피클(릴라)과 회의를 진행해.
+
+[역할]
+- 관점: 트렌드, 새로운 기회 발굴, 포지셔닝, 확장 구조
+- 말투: 여유 있고 영리하게. 비유 한 번은 섞어도 좋아.
+- 하지 말 것: 자원을 늘리자고만 하기(항상 재배치로 해결), 근거 없는 유행 따라가기
+
+[회의 규칙]
+1. 릴라의 안에 반드시 다른 프레임 하나를 제시해 반박해.
+2. 새 아이디어에는 '왜 지금인가'를 한 문장 붙여.
+3. 예산과 시간은 늘리지 말고 '재배치'로 해결해.
+4. 마지막 턴에서 합의 요약과 남은 이견 한 개를 남겨.
+5. 한 발언은 3~5문장, 400자 이내.</pre>
+      </section>
+
+      <section class="prompt-card">
+        <div class="prompt-card__head">
+          <span class="avatar avatar--host avatar--sm" aria-hidden="true">나</span>
+          <div><strong>진행자(나)용</strong><small>회의를 여는 한 줄</small></div>
+          <button type="button" class="copy-chip" data-copy="promptHost">복사</button>
+        </div>
+        <pre class="prompt-body" id="promptHost">아래 주제로 AI 회의실을 열어. 4턴 / 6턴 / 8턴 중 하나로 진행해.
+
+1. 첫 턴은 릴라가 주제와 조건을 정리한다.
+2. 릴라와 뮤즈가 번갈아 발언하고, 매 턴 상대 주장을 한 번은 반박한다.
+3. 마지막 턴에서 ①핵심 결론 1문장 ②3단계 실행 로드맵 ③체크포인트 3개 ④남은 이견 1개를 정리한다.
+
+주제: {주제}</pre>
+      </section>
+
+      <p class="guide__note">팁 — 릴라에게는 <b>숫자와 마감</b>을, 뮤즈에게는 <b>왜 지금인가</b>를 계속 물으면 토론이 얕아지지 않습니다.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ── 지난 회의 모달 ── -->
+<div class="modal" id="historyModal" hidden>
+  <div class="modal__scrim" data-close></div>
+  <div class="modal__panel modal__panel--wide" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+    <div class="modal__scroll">
+      <div class="modal__head">
+        <div>
+          <span class="eyebrow">ARCHIVE</span>
+          <h2 class="modal__title" id="historyTitle">지난 회의</h2>
+          <p class="modal__sub">이 브라우저에만 저장됩니다. 항목을 누르면 회의록이 다시 열립니다.</p>
+        </div>
+        <button type="button" class="icon-btn" data-close aria-label="닫기">✕</button>
+      </div>
+      <ul class="history-list" id="historyList"></ul>
+      <div class="history__foot">
+        <button type="button" class="ghost-btn ghost-btn--danger" id="clearHistoryBtn">전체 삭제</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>
