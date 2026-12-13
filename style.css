@@ -1695,6 +1695,13 @@ body.view-archive .disclaimer { display: none; }
   color: rgba(159, 230, 255, .85);
 }
 .op-card__detail:hover { color: #fff; }
+.op-card__caret {
+  display: inline-block; width: 0; height: 0; margin-left: 6px; vertical-align: 1px;
+  border-left: 4px solid transparent; border-right: 4px solid transparent;
+  border-top: 5px solid currentColor;
+  transition: transform .18s ease;
+}
+.op-card__caret.is-open { transform: rotate(180deg); }
 .op-card__detail:focus-visible { outline: 2px solid var(--hud-cyan); outline-offset: 3px; }
 .op-card__full { display: flex; flex-direction: column; gap: 9px; margin-top: 9px; padding-top: 10px; border-top: 1px dashed rgba(56, 189, 248, .2); }
 .op-card__full ul { margin: 0; padding-left: 16px; font-size: 12.4px; line-height: 1.6; color: #b9d1e6; }

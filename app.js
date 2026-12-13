@@ -2396,7 +2396,8 @@
       '<h3 class="op-card__title">' + esc(o.title) + '</h3>' +
       '<ul class="op-card__workers">' + workers.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>' +
       (o.summary ? '<p class="op-card__summary">' + esc(o.summary) + '</p>' : '') +
-      '<button type="button" class="op-card__detail" data-opdetail="' + esc(o.id) + '" aria-expanded="' + open + '">DETAIL ' + (open ? '▲' : '▼') + '</button>' +
+      '<button type="button" class="op-card__detail" data-opdetail="' + esc(o.id) + '" aria-expanded="' + open + '">DETAIL' +
+        '<span class="op-card__caret' + (open ? ' is-open' : '') + '" aria-hidden="true"></span></button>' +
       '<div class="op-card__full"' + (open ? '' : ' hidden') + '>' +
         '<ul>' + details.map(function (d) { return '<li>' + esc(d) + '</li>'; }).join('') + '</ul>' +
         (o.seed
