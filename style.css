@@ -850,7 +850,7 @@ legend {
   width: 15px; height: 15px; fill: none; stroke: currentColor;
   stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
 }
-.viewswitch__emoji { font-size: 13.5px; line-height: 1; }
+.viewswitch__emoji { display: inline-block; width: 1.2em; text-align: center; font-size: 13.5px; line-height: 1; }
 .viewswitch__btn:hover { color: #fff; background: rgba(255, 255, 255, .06); }
 .viewswitch__btn.is-on {
   color: #04231a;
