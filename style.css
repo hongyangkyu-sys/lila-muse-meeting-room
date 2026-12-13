@@ -2221,3 +2221,13 @@ body.motion-off .vigil__orb { animation: none; }
   .desk__add input[type="date"] { flex: 1 1 110px; }
   .office__hint { text-align: left; }
 }
+
+/* 좁은 화면: 보기 전환을 2×2 그리드로 정돈 */
+@media (max-width: 620px) {
+  .viewbar { display: block; }
+  .viewswitch { display: grid; grid-template-columns: 1fr 1fr; width: 100%; border-radius: 22px; }
+  .viewswitch__btn { justify-content: center; gap: 6px; padding: 9px 8px; font-size: 12.4px; }
+  .viewswitch__emoji { width: auto; }
+  .viewswitch__btn .count-pill { margin-left: 2px; }
+}
+.desk__text small .desk__sample { margin-left: 5px; }
