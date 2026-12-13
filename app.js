@@ -54,9 +54,9 @@
       models: ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'gpt-4.1']
     },
     gemini: {
-      id: 'gemini', name: 'Gemini', model: 'gemini-2.5-flash', prefix: 'AIza / AQ.', prefixes: ['AIza', 'AQ.'],
+      id: 'gemini', name: 'Gemini', model: 'gemini-3.5-flash-lite', prefix: 'AIza / AQ.', prefixes: ['AIza', 'AQ.'],
       base: 'https://generativelanguage.googleapis.com/v1beta',
-      models: ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-pro']
+      models: ['gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.5-pro']
     }
   };
   var ENGINE_OPTIONS = [
@@ -301,7 +301,7 @@
   }
 
   async function pickGeminiFallbackModels(key, excludeModel) {
-    var candidates = ['gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-pro'];
+    var candidates = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
     try {
       var gdata = await apiFetch(PROVIDERS.gemini.base + '/models?pageSize=200', {
         headers: { 'x-goog-api-key': key }
@@ -310,15 +310,17 @@
         return (m.supportedGenerationMethods || []).indexOf('generateContent') !== -1;
       }).map(function (m) { return String(m.name || '').replace('models/', ''); })
         .filter(function (n) { return /gemini/i.test(n) && !/embedding|imagen|veo|tts|audio|robotics/i.test(n); });
-      var flashFirst = listed.filter(function (n) { return /flash/i.test(n); }).concat(listed.filter(function (n) { return !/flash/i.test(n); }));
-      candidates = candidates.concat(flashFirst);
+      var flash3 = listed.filter(function (n) { return /gemini-3.*flash/i.test(n); });
+      var flashOther = listed.filter(function (n) { return /flash/i.test(n) && !/gemini-3.*flash/i.test(n); });
+      var rest = listed.filter(function (n) { return !/flash/i.test(n); });
+      candidates = ['gemini-3.5-flash-lite'].concat(flash3, flashOther, candidates, rest);
     } catch (e) {}
     var seen = {};
     return candidates.filter(function (n) {
       if (!n || n === excludeModel || seen[n]) return false;
       seen[n] = true;
       return true;
-    }).slice(0, 5);
+    }).slice(0, 12);
   }
 
   async function callGemini(system, user, opts) {
