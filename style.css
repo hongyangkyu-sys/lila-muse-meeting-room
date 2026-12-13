@@ -1696,7 +1696,7 @@ body.view-archive .disclaimer { display: none; }
 }
 .op-card__detail:hover { color: #fff; }
 .op-card__caret {
-  display: inline-block; width: 6px; height: 6px; margin-left: 10px;
+  display: inline-block; width: 6px; height: 6px; margin-left: 15px;
   border-right: 1.7px solid currentColor; border-bottom: 1.7px solid currentColor;
   transform: translateY(-2.5px) rotate(45deg);
   transition: transform .18s ease;
