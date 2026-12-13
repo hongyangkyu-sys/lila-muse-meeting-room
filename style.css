@@ -1554,9 +1554,9 @@ body.view-archive .disclaimer { display: none; }
 .unit-card::after { right: 5px; bottom: 5px; border-left: 0; border-top: 0; }
 .unit-card__art {
   position: relative; display: flex; align-items: flex-end; justify-content: center;
-  margin: 0 -13px; height: 78px; overflow: hidden;
+  margin: 0 -13px; height: 88px; overflow: hidden;
   background:
-    radial-gradient(150px 70px at 72% 4%, rgba(56, 189, 248, .3), transparent 72%),
+    radial-gradient(170px 80px at 70% 0%, rgba(56, 189, 248, .32), transparent 72%),
     linear-gradient(150deg, rgba(20, 44, 68, .92), rgba(10, 20, 32, .25));
   border-bottom: 1px solid rgba(56, 189, 248, .12);
 }
@@ -1570,8 +1570,8 @@ body.view-archive .disclaimer { display: none; }
           mask-image: radial-gradient(80% 90% at 50% 0%, #000, transparent 78%);
 }
 .unit-card__art svg {
-  position: relative; width: 54px; height: 54px; margin-bottom: -5px;
-  filter: drop-shadow(0 0 10px rgba(56, 189, 248, .5));
+  position: relative; width: 66px; height: 66px; margin-bottom: -6px;
+  filter: drop-shadow(0 0 12px rgba(56, 189, 248, .5));
 }
 .unit-card--amber .unit-card__art {
   background:
