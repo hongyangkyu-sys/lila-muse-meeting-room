@@ -279,12 +279,9 @@
     return String(txt).trim();
   }
 
-  async function callGemini(system, user, opts) {
-    opts = opts || {};
-    var key = keyOf('gemini');
-    if (!key) throw new Error('NO_KEY');
-    var models = readByoModels();
-    var model = opts.model || models.gemini;
+  var _geminiWorkingModel = '';
+
+  async function callGeminiOnce(key, model, system, user, opts) {
     var body = {
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: 'user', parts: [{ text: user }] }],
@@ -301,6 +298,52 @@
       .map(function (p) { return p.text; }).join('').trim();
     if (!txt) throw new Error('EMPTY');
     return txt;
+  }
+
+  async function pickGeminiFallbackModels(key, excludeModel) {
+    var candidates = ['gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-pro'];
+    try {
+      var gdata = await apiFetch(PROVIDERS.gemini.base + '/models?pageSize=200', {
+        headers: { 'x-goog-api-key': key }
+      }, 12000);
+      var listed = ((gdata && gdata.models) || []).filter(function (m) {
+        return (m.supportedGenerationMethods || []).indexOf('generateContent') !== -1;
+      }).map(function (m) { return String(m.name || '').replace('models/', ''); })
+        .filter(function (n) { return /gemini/i.test(n) && !/embedding|imagen|veo|tts|audio|robotics/i.test(n); });
+      var flashFirst = listed.filter(function (n) { return /flash/i.test(n); }).concat(listed.filter(function (n) { return !/flash/i.test(n); }));
+      candidates = candidates.concat(flashFirst);
+    } catch (e) {}
+    var seen = {};
+    return candidates.filter(function (n) {
+      if (!n || n === excludeModel || seen[n]) return false;
+      seen[n] = true;
+      return true;
+    }).slice(0, 5);
+  }
+
+  async function callGemini(system, user, opts) {
+    opts = opts || {};
+    var key = keyOf('gemini');
+    if (!key) throw new Error('NO_KEY');
+    var models = readByoModels();
+    var primary = opts.model || _geminiWorkingModel || models.gemini;
+    try {
+      return await callGeminiOnce(key, primary, system, user, opts);
+    } catch (err) {
+      if (err && (err.status === 404 || err.status === 400)) {
+        var alts = await pickGeminiFallbackModels(key, primary);
+        for (var i = 0; i < alts.length; i++) {
+          try {
+            var res = await callGeminiOnce(key, alts[i], system, user, opts);
+            _geminiWorkingModel = alts[i];
+            return res;
+          } catch (e2) {
+            if (!(e2 && (e2.status === 404 || e2.status === 400))) throw e2;
+          }
+        }
+      }
+      throw err;
+    }
   }
 
   function callEngine(prov, system, user, opts) {
@@ -529,9 +572,37 @@
         }).map(function (m) { return String(m.name || '').replace('models/', ''); });
         var gwant = models.gemini;
         var has = names.indexOf(gwant) !== -1;
-        setTestOut(prov, '연결 성공 · generateContent 모델 ' + names.length + '개' +
-          (has ? ' · ' + gwant + ' 사용 가능' : ' · ' + gwant + '이(가) 없어요. 예: ' + names.slice(0, 3).join(', ')),
-          has ? 'ok' : 'warn');
+        var testedModel = gwant;
+        var liveOk = false;
+        var liveErr = null;
+        try {
+          await callGeminiOnce(key, gwant, '한 줄만 답하세요.', '연결 확인', { maxTokens: 16, timeout: 12000 });
+          liveOk = true;
+          _geminiWorkingModel = gwant;
+        } catch (e1) {
+          liveErr = e1;
+          if (e1 && (e1.status === 404 || e1.status === 400)) {
+            var alts = await pickGeminiFallbackModels(key, gwant);
+            for (var gi = 0; gi < alts.length; gi++) {
+              try {
+                await callGeminiOnce(key, alts[gi], '한 줄만 답하세요.', '연결 확인', { maxTokens: 16, timeout: 12000 });
+                testedModel = alts[gi];
+                liveOk = true;
+                _geminiWorkingModel = testedModel;
+                if (el.geminiModel) el.geminiModel.value = testedModel;
+                var curModels = readByoModels();
+                curModels.gemini = testedModel;
+                writeByoModels(curModels);
+                break;
+              } catch (e2) {}
+            }
+          }
+        }
+        if (liveOk) {
+          setTestOut(prov, '연결 성공 · ' + testedModel + ' 실제 생성 확인 완료! (사용 가능 모델 ' + names.length + '개)', 'ok');
+        } else {
+          setTestOut(prov, '모델 목록(' + names.length + '개)은 열렸지만 생성 호출 실패 · ' + reasonOf(liveErr || {}) + (detailOf(liveErr || {}) ? ' — ' + detailOf(liveErr || {}) : ''), 'fail');
+        }
       }
     } catch (err) {
       setTestOut(prov, '연결 실패 · ' + reasonOf(err) + (detailOf(err) ? ' — ' + detailOf(err) : ''), 'fail');
