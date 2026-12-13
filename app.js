@@ -607,6 +607,226 @@
   }
 
   /* ─────────────────────────────────────────
+     1-D. 내 차례 · 오늘의 하이라이트(D-day)
+     사용자가 직접 추가·완료·삭제하는 개인 보드.
+     기본 항목은 예시이고, 한 번이라도 손대면 이 브라우저에 저장된다.
+     ───────────────────────────────────────── */
+  var DESK_KEY = 'lila-desk-v1';
+  var DESK_TASKS_DEFAULT = [
+    { id: 'dt-1', text: '크몽 전자책 v1.1 판매용 ZIP 최종 검수', done: false },
+    { id: 'dt-2', text: 'Gemini·OpenAI 키 연결 테스트 결과 확인', done: false },
+    { id: 'dt-3', text: '5인 회의실 새 화면 배포 확인', done: true }
+  ];
+  var DESK_DAYS_DEFAULT = [
+    { id: 'dd-1', text: '피닉스 장중 점검', offset: 0 },
+    { id: 'dd-2', text: '자동차세 글 발행', offset: 1 },
+    { id: 'dd-3', text: 'KB 계좌 확인', offset: 5 }
+  ];
+
+  function dateFromOffset(offset) {
+    var d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() + offset);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function daysUntil(iso) {
+    var parts = String(iso || '').split('-');
+    if (parts.length !== 3) return null;
+    var today = new Date();
+    today.setHours(0, 0, 0, 0);
+    var target = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    if (isNaN(target.getTime())) return null;
+    return Math.round((target.getTime() - today.getTime()) / 86400000);
+  }
+  function deskSeed() {
+    return {
+      tasks: DESK_TASKS_DEFAULT.map(function (t) {
+        return { id: t.id, text: t.text, done: !!t.done, sample: true };
+      }),
+      days: DESK_DAYS_DEFAULT.map(function (d) {
+        return { id: d.id, text: d.text, date: dateFromOffset(d.offset), done: false, sample: true };
+      })
+    };
+  }
+  function readDesk() {
+    var raw = safeJSON(DESK_KEY, null);
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.tasks) || !Array.isArray(raw.days)) {
+      return deskSeed();
+    }
+    return {
+      tasks: raw.tasks.filter(function (t) { return t && t.text; }).map(function (t) {
+        return { id: String(t.id || ''), text: String(t.text).slice(0, 80), done: !!t.done, sample: !!t.sample };
+      }).slice(0, 40),
+      days: raw.days.filter(function (d) { return d && d.text; }).map(function (d) {
+        return { id: String(d.id || ''), text: String(d.text).slice(0, 70), date: String(d.date || todayISO()).slice(0, 10), done: !!d.done, sample: !!d.sample };
+      }).slice(0, 40)
+    };
+  }
+  function writeDesk(desk) {
+    try { localStorage.setItem(DESK_KEY, JSON.stringify(desk)); } catch (e) {}
+  }
+  function deskNewId(prefix) { return prefix + '-' + Date.now().toString(36) + Math.floor(Math.random() * 90 + 10); }
+
+  function ddayLabel(n) {
+    if (n === null) return '—';
+    if (n === 0) return 'D-0';
+    if (n > 0) return 'D-' + n;
+    return 'D+' + Math.abs(n);
+  }
+  function ddayTone(n) {
+    if (n === null) return 'muted';
+    if (n <= 0) return 'now';
+    if (n <= 3) return 'soon';
+    if (n <= 7) return 'week';
+    return 'later';
+  }
+  function shortDayLabel(iso) {
+    var parts = String(iso || '').split('-');
+    if (parts.length !== 3) return '';
+    var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    if (isNaN(d.getTime())) return '';
+    var wd = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()];
+    return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + wd + ')';
+  }
+
+  function renderDesk() {
+    if (!el.deskTasks) return;
+    var desk = readDesk();
+    var pending = desk.tasks.filter(function (t) { return !t.done; }).length;
+
+    var tasks = desk.tasks.slice().sort(function (a, b) {
+      if (a.done !== b.done) return a.done ? 1 : -1;
+      return 0;
+    });
+    el.deskTasks.innerHTML = tasks.length ? tasks.map(function (t) {
+      return '<li class="desk__row' + (t.done ? ' is-done' : '') + '">' +
+        '<button type="button" class="desk__check" data-task-toggle="' + esc(t.id) + '" role="checkbox" aria-checked="' + (t.done ? 'true' : 'false') + '" aria-label="' + (t.done ? '완료 취소' : '완료 표시') + '">' +
+          '<span aria-hidden="true">✓</span></button>' +
+        '<span class="desk__text">' + esc(t.text) + (t.sample ? '<i class="desk__sample">기본</i>' : '') + '</span>' +
+        '<button type="button" class="desk__del" data-task-del="' + esc(t.id) + '" aria-label="삭제">✕</button>' +
+      '</li>';
+    }).join('') : '<li class="desk__empty">확인할 일이 없어요. 아래에 적어 두면 여기 쌓입니다.</li>';
+
+    if (el.deskTaskCount) {
+      el.deskTaskCount.textContent = pending ? String(pending) : '0';
+      el.deskTaskCount.className = 'desk__count' + (pending ? ' is-on' : '');
+    }
+    if (el.deskBadge) {
+      el.deskBadge.textContent = String(pending);
+      el.deskBadge.hidden = pending === 0;
+    }
+
+    var days = desk.days.slice().sort(function (a, b) {
+      if (a.done !== b.done) return a.done ? 1 : -1;
+      return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0);
+    });
+    el.deskDays.innerHTML = days.length ? days.map(function (d) {
+      var n = daysUntil(d.date);
+      return '<li class="desk__row desk__row--day is-' + ddayTone(n) + (d.done ? ' is-done' : '') + '">' +
+        '<button type="button" class="desk__check" data-day-toggle="' + esc(d.id) + '" role="checkbox" aria-checked="' + (d.done ? 'true' : 'false') + '" aria-label="' + (d.done ? '완료 취소' : '완료 표시') + '">' +
+          '<span aria-hidden="true">✓</span></button>' +
+        '<span class="desk__text">' + esc(d.text) +
+          '<small>' + esc(shortDayLabel(d.date)) + (d.sample ? '<i class="desk__sample">기본</i>' : '') + '</small></span>' +
+        '<span class="desk__dday">' + ddayLabel(n) + '</span>' +
+        '<button type="button" class="desk__del" data-day-del="' + esc(d.id) + '" aria-label="삭제">✕</button>' +
+      '</li>';
+    }).join('') : '<li class="desk__empty">다가오는 일정이 없어요. 날짜와 함께 적어 두세요.</li>';
+  }
+
+  function toggleDeskTask(id) {
+    var desk = readDesk();
+    desk.tasks.forEach(function (t) { if (t.id === id) { t.done = !t.done; t.sample = false; } });
+    writeDesk(desk);
+    renderDesk();
+  }
+  function deleteDeskTask(id) {
+    var desk = readDesk();
+    desk.tasks = desk.tasks.filter(function (t) { return t.id !== id; });
+    writeDesk(desk);
+    renderDesk();
+    toast('내 차례에서 지웠어요');
+  }
+  function addDeskTask(text) {
+    var v = String(text || '').trim();
+    if (!v) return;
+    var desk = readDesk();
+    desk.tasks.push({ id: deskNewId('dt'), text: v.slice(0, 80), done: false, sample: false });
+    writeDesk(desk);
+    renderDesk();
+    toast('내 차례에 추가했어요');
+  }
+  function toggleDeskDay(id) {
+    var desk = readDesk();
+    desk.days.forEach(function (d) { if (d.id === id) { d.done = !d.done; d.sample = false; } });
+    writeDesk(desk);
+    renderDesk();
+  }
+  function deleteDeskDay(id) {
+    var desk = readDesk();
+    desk.days = desk.days.filter(function (d) { return d.id !== id; });
+    writeDesk(desk);
+    renderDesk();
+    toast('하이라이트에서 지웠어요');
+  }
+  function addDeskDay(text, date) {
+    var v = String(text || '').trim();
+    if (!v) { toast('일정 이름을 적어 주세요'); return; }
+    var day = String(date || '').trim() || todayISO();
+    var desk = readDesk();
+    desk.days.push({ id: deskNewId('dd'), text: v.slice(0, 70), date: day, done: false, sample: false });
+    writeDesk(desk);
+    renderDesk();
+    toast('오늘의 하이라이트에 추가했어요');
+  }
+
+  function initDesk() {
+    el.deskTasks = $('#deskTasks');
+    el.deskDays = $('#deskDays');
+    el.deskTaskCount = $('#deskTaskCount');
+    el.deskBadge = $('#deskBadge');
+    el.deskTaskForm = $('#deskTaskForm');
+    el.deskTaskInput = $('#deskTaskInput');
+    el.deskDayForm = $('#deskDayForm');
+    el.deskDayInput = $('#deskDayInput');
+    el.deskDayDate = $('#deskDayDate');
+    if (el.deskDayDate) el.deskDayDate.value = todayISO();
+
+    renderDesk();
+
+    if (el.deskTasks) {
+      el.deskTasks.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-task-toggle]');
+        if (t) { toggleDeskTask(t.getAttribute('data-task-toggle')); return; }
+        var del = e.target.closest('[data-task-del]');
+        if (del) deleteDeskTask(del.getAttribute('data-task-del'));
+      });
+    }
+    if (el.deskDays) {
+      el.deskDays.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-day-toggle]');
+        if (t) { toggleDeskDay(t.getAttribute('data-day-toggle')); return; }
+        var del = e.target.closest('[data-day-del]');
+        if (del) deleteDeskDay(del.getAttribute('data-day-del'));
+      });
+    }
+    if (el.deskTaskForm) {
+      el.deskTaskForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        addDeskTask(el.deskTaskInput.value);
+        el.deskTaskInput.value = '';
+      });
+    }
+    if (el.deskDayForm) {
+      el.deskDayForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        addDeskDay(el.deskDayInput.value, el.deskDayDate.value);
+        el.deskDayInput.value = '';
+        el.deskDayDate.value = todayISO();
+      });
+    }
+  }
+
+  /* ─────────────────────────────────────────
      1-B. 미니 캐릭터 (인라인 SVG)
      자리·말풍선·목록 어디서나 같은 그림을 쓴다. 64×64 한 칸 안에
      굵은 선과 큰 눈으로 그려서, 자리 위 30px이든 목록 속 25px이든
@@ -1916,8 +2136,9 @@
     if (!el.officeSeats) return;
     el.officeSeats.innerHTML = OFFICE_ZONES.map(function (z) {
       var p = personById(z.id);
-      return '<div class="seat seat--' + z.id + '" data-seat="' + z.id + '" data-state="ready" ' +
-          'style="--x:' + z.x + '%;--y:' + z.y + '%" aria-label="' + esc(z.room + ' · ' + p.name) + '">' +
+      return '<div class="seat seat--' + z.id + '" data-seat="' + z.id + '" data-state="ready" role="button" tabindex="0" ' +
+          'title="' + esc(p.name + ' · ' + z.room + ' ARCHIVE 기록 보기') + '" ' +
+          'style="--x:' + z.x + '%;--y:' + z.y + '%" aria-label="' + esc(z.room + ' · ' + p.name + ' 기록 보기') + '">' +
         '<span class="seat__glow" aria-hidden="true"></span>' +
         '<span class="seat__bubble" aria-hidden="true">' +
           '<b class="seat__tag" hidden></b>' +
@@ -3041,6 +3262,22 @@
       '</article>';
   }
 
+  /* 오피스 자리·구역을 누르면 그 사람의 ARCHIVE 기록만 모아 본다 */
+  function openWorkerArchive(pid) {
+    var p = personById(pid);
+    if (!p) return;
+    if (state.running) { toast('회의가 끝나면 자리 기록으로 이동할게요'); return; }
+    var worker = pid === 'gpt' ? '챗GPT·코덱스' : p.name;
+    archiveFilter = { status: 'all', worker: worker, q: '' };
+    if (el.archiveSearch) el.archiveSearch.value = '';
+    setView('archive');
+    archiveOps = readArchive();
+    renderArchive();
+    scrollSheetTop(el.archive);
+    var n = archiveOps.filter(function (o) { return o.workers.indexOf(worker) !== -1; }).length;
+    toast(p.name + ' 기록 ' + n + '건만 보여요 · 칩을 다시 누르면 전체');
+  }
+
   function renderArchive() {
     archiveOps = sortOps(archiveOps);
     var counts = { all: archiveOps.length, open: 0, done: 0, waiting: 0, hold: 0 };
@@ -3049,6 +3286,19 @@
     el.archiveStats.innerHTML = '<span>전체 <b>' + counts.all + '</b>건</span>' +
       '<span>진행중 <b class="is-open">' + counts.open + '</b>건</span>' +
       '<span>완료 <b class="is-done">' + counts.done + '</b>건</span>';
+
+    if (el.archiveFilterNote) {
+      if (archiveFilter.worker !== 'all') {
+        el.archiveFilterNote.hidden = false;
+        el.archiveFilterNote.innerHTML =
+          '<span class="archive__fnote-label">워커 필터</span>' +
+          '<b>' + esc(archiveFilter.worker) + '</b> 기록만 보고 있어요' +
+          '<button type="button" class="hud-btn hud-btn--ghost" id="archiveClearWorker">전체 보기</button>';
+      } else {
+        el.archiveFilterNote.hidden = true;
+        el.archiveFilterNote.innerHTML = '';
+      }
+    }
 
     el.archiveStatusFilters.innerHTML = ['all', 'open', 'done', 'waiting', 'hold'].map(function (k) {
       var on = archiveFilter.status === k;
@@ -3326,6 +3576,7 @@
     el.archiveEmpty = $('#archiveEmpty');
     el.archiveModal = $('#archiveModal');
     el.archiveForm = $('#archiveForm');
+    el.archiveFilterNote = $('#archiveFilterNote');
     el.arcTitle = $('#arcTitle');
     el.arcDate = $('#arcDate');
     el.arcStatus = $('#arcStatus');
@@ -3341,6 +3592,12 @@
     renderArchive();
 
     $('#archiveAddBtn').addEventListener('click', openArchiveForm);
+    el.archive.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('#archiveClearWorker')) {
+        archiveFilter.worker = 'all';
+        renderArchive();
+      }
+    });
     el.archiveForm.addEventListener('submit', saveArchiveRecord);
     el.archiveSearch.addEventListener('input', function () {
       archiveFilter.q = el.archiveSearch.value;
@@ -3429,6 +3686,7 @@
     el.runMode = $('#runMode');
 
     initApi();
+    initDesk();
     initVigil();
     initArchive();
 
@@ -3466,6 +3724,21 @@
     });
     if (el.motionBtn) {
       el.motionBtn.addEventListener('click', function () { setMotion(!state.motion); });
+    }
+
+    /* 오피스 자리 클릭 → ARCHIVE 워커 필터 */
+    if (el.officeSeats) {
+      el.officeSeats.addEventListener('click', function (e) {
+        var seat = e.target.closest('[data-seat]');
+        if (seat) openWorkerArchive(seat.getAttribute('data-seat'));
+      });
+      el.officeSeats.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        var seat = e.target.closest('[data-seat]');
+        if (!seat) return;
+        e.preventDefault();
+        openWorkerArchive(seat.getAttribute('data-seat'));
+      });
     }
 
     /* 칩 */
