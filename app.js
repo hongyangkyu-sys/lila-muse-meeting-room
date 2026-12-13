@@ -2415,8 +2415,9 @@
     var counts = { all: archiveOps.length, open: 0, done: 0, waiting: 0, hold: 0 };
     archiveOps.forEach(function (o) { counts[o.status] = (counts[o.status] || 0) + 1; });
 
-    el.archiveStats.innerHTML = '전체 <b>' + counts.all + '</b>건 <span>·</span> 진행중 <b class="is-open">' + counts.open +
-      '</b>건 <span>·</span> 완료 <b class="is-done">' + counts.done + '</b>건';
+    el.archiveStats.innerHTML = '<span>전체 <b>' + counts.all + '</b>건</span>' +
+      '<span>진행중 <b class="is-open">' + counts.open + '</b>건</span>' +
+      '<span>완료 <b class="is-done">' + counts.done + '</b>건</span>';
 
     el.archiveStatusFilters.innerHTML = ['all', 'open', 'done', 'waiting', 'hold'].map(function (k) {
       var on = archiveFilter.status === k;

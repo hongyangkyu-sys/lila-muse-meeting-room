@@ -1483,11 +1483,12 @@ body.view-archive .disclaimer { display: none; }
 }
 
 .vigil__coretag {
-  margin: 0; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  margin: 0; text-align: center; line-height: 1.5;
   font-family: var(--hud-mono); font-size: 10.4px; letter-spacing: .24em;
   color: rgba(45, 212, 191, .92);
 }
-.vigil__coretag span { color: rgba(190, 225, 255, .5); margin-right: 7px; }
+.vigil__coretag span { color: rgba(190, 225, 255, .5); }
 
 /* ── VIGIL 지휘실 카드 ── */
 .vigil__meta {
@@ -1627,10 +1628,11 @@ body.view-archive .disclaimer { display: none; }
 .archive__sub { margin: 5px 0 0; font-size: 12.2px; line-height: 1.5; color: rgba(160, 190, 215, .85); }
 .archive__head > .hud-btn { margin-left: auto; }
 .archive__stats {
-  display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 12px;
+  display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 12px;
   font-family: var(--hud-mono); font-size: 11.6px; letter-spacing: .02em;
   color: rgba(170, 198, 222, .88);
 }
+.archive__stats span { white-space: nowrap; }
 .archive__stats b { font-size: 15px; color: #e6f6ff; }
 .archive__stats b.is-open { color: var(--hud-cyan); }
 .archive__stats b.is-done { color: var(--hud-mint); }
@@ -1710,8 +1712,9 @@ body.view-archive .disclaimer { display: none; }
 /* ── HUD 폼 (모달) ── */
 .modal__panel--hud { border-color: rgba(56, 189, 248, .28); box-shadow: 0 40px 120px -40px #000, inset 0 1px 0 rgba(56, 189, 248, .2); }
 .hud-form { display: flex; flex-direction: column; gap: 12px; }
-.hud-form > label { display: flex; flex-direction: column; gap: 6px; font-size: 12.2px; font-weight: 700; color: rgba(170, 198, 222, .95); }
+.hud-form > label, .hud-form .hud-form__row > label { display: flex; flex-direction: column; gap: 6px; font-size: 12.2px; font-weight: 700; color: rgba(170, 198, 222, .95); }
 .hud-form input, .hud-form select, .hud-form textarea {
+  width: 100%;
   padding: 10px 11px; border-radius: 10px;
   background: rgba(5, 12, 20, .88); border: 1px solid rgba(56, 189, 248, .24);
   color: #e6f6ff; font-family: inherit; font-size: 13.2px; resize: vertical;
