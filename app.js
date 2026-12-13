@@ -166,7 +166,28 @@
     return '네트워크·CORS 오류';
   }
   function detailOf(err) {
-    return (err && err.apiMessage) ? String(err.apiMessage).slice(0, 180) : '';
+    var s = (err && err.apiMessage) ? String(err.apiMessage).slice(0, 180) : '';
+    /* 응답이 키 일부를 돌려줘도 화면에는 남기지 않는다 */
+    return s.replace(/sk-[A-Za-z0-9\-_*]{4,}/g, 'sk-••••')
+            .replace(/AIza[A-Za-z0-9\-_]{4,}/g, 'AIza••••');
+  }
+
+  /* POST 실패가 CORS에 가려졌을 때 GET으로 키 상태만 따로 확인한다 */
+  async function probeKey(prov) {
+    try {
+      if (prov === 'openai') {
+        await apiFetch(PROVIDERS.openai.base + '/models', {
+          headers: { Authorization: 'Bearer ' + keyOf('openai') }
+        }, 12000);
+      } else {
+        await apiFetch(PROVIDERS.gemini.base + '/models?pageSize=1', {
+          headers: { 'x-goog-api-key': keyOf('gemini') }
+        }, 12000);
+      }
+      return { ok: true, status: 200 };
+    } catch (e) {
+      return { ok: false, status: e.status || 0 };
+    }
   }
 
   async function apiFetch(url, opts, timeoutMs) {
@@ -298,7 +319,17 @@
       return { text: text.slice(0, 1200), provider: prov };
     } catch (err) {
       var reason = reasonOf(err);
-      if (err && (err.status === 401 || err.status === 403 || err.status === 404 || err.status === 429)) {
+      /* 브라우저에서는 OpenAI의 오류 응답이 CORS로 가려지므로 GET으로 키만 다시 확인 */
+      if (prov === 'openai' && !err.status && err.name !== 'AbortError' && !state.skip) {
+        var probe = await probeKey('openai');
+        if (!probe.ok && (probe.status === 401 || probe.status === 403)) {
+          reason = '키 인증 실패 (' + probe.status + ')';
+          err.status = probe.status;
+        } else if (probe.ok) {
+          reason = '네트워크·CORS 오류 (모델·요청 확인 필요)';
+        }
+      }
+      if (err && (err.status === 400 || err.status === 401 || err.status === 403 || err.status === 404 || err.status === 429)) {
         stats.dead[prov] = true;
       }
       if (state.skip || state.runId !== runId) return simLine(line, stats, '');

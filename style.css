@@ -1878,7 +1878,10 @@ body.motion-off .vigil__orb { animation: none; }
    ═══════════════════════════════════════════ */
 
 /* 상단 API 버튼 · 모드 배지 */
-.api-btn { gap: 7px; }
+.api-btn { gap: 7px; white-space: nowrap; }
+.viewswitch__btn { white-space: nowrap; }
+.viewswitch__btn .count-pill { flex: 0 0 auto; }
+.viewswitch__btn.is-on .count-pill { background: rgba(4, 35, 26, .22); color: #04231a; border-color: transparent; }
 .api-btn .mode-pill { margin-left: 1px; }
 .mode-pill {
   display: inline-flex; align-items: center; white-space: nowrap;
