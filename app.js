@@ -287,7 +287,7 @@
     var body = {
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: 'user', parts: [{ text: user }] }],
-      generationConfig: { temperature: 0.9, topP: 0.95, maxOutputTokens: opts.maxTokens || 800 }
+      generationConfig: { temperature: 0.9, topP: 0.95, maxOutputTokens: opts.maxTokens || 1600 }
     };
     var data = await apiFetch(PROVIDERS.gemini.base + '/models/' + encodeURIComponent(model) + ':generateContent', {
       method: 'POST',
@@ -392,7 +392,7 @@
       '군더더기, 인사, 번호, 따옴표 없이 두 줄만 써.';
     var user = '주제: ' + result.topic + '\n\n' + lines;
     try {
-      var text = await callEngine(prov, system, user, { maxTokens: prov === 'openai' ? 260 : 500, timeout: 22000 });
+      var text = await callEngine(prov, system, user, { maxTokens: prov === 'openai' ? 300 : 900, timeout: 22000 });
       var v = text.match(/결론\s*[:：]\s*(.+)/);
       var j = text.match(/판단\s*[:：]\s*(.+)/);
       if (!v) return null;
