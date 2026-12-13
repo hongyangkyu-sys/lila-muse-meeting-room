@@ -45,6 +45,7 @@
   var BYO_KEY = 'lila-byo-keys-v1';
   var BYO_MODEL_KEY = 'lila-byo-models-v1';
   var BYO_ENGINE_KEY = 'lila-byo-engines-v1';
+  var LAST_RUN_KEY = 'lila-last-run-v1';
 
   var PROVIDERS = {
     openai: {
@@ -149,6 +150,36 @@
       calls: { openai: 0, gemini: 0, sim: 0 },
       fails: [], dead: {}, lastProv: {}, calling: null,
       lines: 0, startedAt: Date.now(), endedAt: 0
+    };
+  }
+
+  /* 새로고침해도 VIGIL이 마지막 실행을 보여 주도록 요약만 남긴다(키는 남기지 않음) */
+  function persistRun() {
+    var s = state.runStats;
+    if (!s) return;
+    var slim = {
+      topic: s.topic, turns: s.turns, lines: s.lines, engines: s.engines,
+      calls: s.calls, lastProv: s.lastProv,
+      fails: s.fails.slice(0, 12).map(function (f) { return { who: f.who, turn: f.turn, prov: f.prov, reason: f.reason }; }),
+      startedAt: s.startedAt, endedAt: s.endedAt
+    };
+    try { localStorage.setItem(LAST_RUN_KEY, JSON.stringify(slim)); } catch (e) {}
+  }
+  function readLastRun() {
+    var o = safeJSON(LAST_RUN_KEY, null);
+    if (!o || typeof o !== 'object' || !o.calls) return null;
+    return {
+      status: 'done', restored: true,
+      topic: String(o.topic || ''), turns: Number(o.turns) || 0, lines: Number(o.lines) || 0,
+      engines: o.engines || {},
+      calls: {
+        openai: Number(o.calls.openai) || 0,
+        gemini: Number(o.calls.gemini) || 0,
+        sim: Number(o.calls.sim) || 0
+      },
+      fails: Array.isArray(o.fails) ? o.fails.slice(0, 12) : [],
+      lastProv: o.lastProv || {}, dead: {}, calling: null,
+      startedAt: Number(o.startedAt) || 0, endedAt: Number(o.endedAt) || 0
     };
   }
 
@@ -378,7 +409,7 @@
   function renderRunMode() {
     if (!el.runMode) return;
     var s = state.runStats;
-    if (!s) { el.runMode.hidden = true; return; }
+    if (!s || (s.restored && !state.running && !state.finished)) { el.runMode.hidden = true; return; }
     var real = s.calls.openai + s.calls.gemini;
     el.runMode.hidden = false;
     el.runMode.className = 'run-mode' + (real ? ' run-mode--live' : '');
@@ -2483,6 +2514,7 @@
     }
     state.runStats.status = 'done';
     state.runStats.endedAt = Date.now();
+    persistRun();
     renderVigilLive();
     renderRunMode();
 
@@ -3529,7 +3561,7 @@
     box.innerHTML =
       '<div class="live__head">' +
         '<span class="live__eyebrow">LIVE SESSION</span>' +
-        (running ? '<span class="hud-pill">진행 중</span>' : '<span class="hud-pill hud-pill--mint">완료</span>') +
+        (running ? '<span class="hud-pill">진행 중</span>' : '<span class="hud-pill hud-pill--mint">' + (s.restored ? '마지막 실행' : '완료') + '</span>') +
         '<span class="live__sub">이 브라우저의 실제 실행 기록</span>' +
       '</div>' +
       '<p class="live__topic">「' + esc(s.topic) + '」 · ' + s.turns + '턴 · ' + s.lines + '/' + s.turns + ' 발언</p>' +
@@ -3716,6 +3748,7 @@
     el.engineStrip = $('#engineStrip');
     el.runMode = $('#runMode');
 
+    state.runStats = readLastRun();
     initApi();
     initDesk();
     initVigil();
