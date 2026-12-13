@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="assets/icon.svg">
 <link rel="manifest" href="manifest.webmanifest">
 <!-- 파일을 고치면 아래 ?v= 값을 올려 주세요. 캐시된 예전 파일 대신 새 파일을 받아 옵니다 -->
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 
@@ -57,12 +57,20 @@
   <div class="viewbar" role="group" aria-label="화면 보기 선택">
     <div class="viewswitch">
       <button type="button" class="viewswitch__btn is-on" data-view="basic" aria-pressed="true">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.4" y="5" width="17.2" height="13" rx="3"/><path d="M7 18v2M17 18v2"/></svg>
-        기본 회의실
+        <span class="viewswitch__emoji" aria-hidden="true">💬</span>
+        회의실
       </button>
       <button type="button" class="viewswitch__btn" data-view="office" aria-pressed="false">
         <span class="viewswitch__emoji" aria-hidden="true">🏢</span>
-        오피스 뷰
+        오피스
+      </button>
+      <button type="button" class="viewswitch__btn" data-view="vigil" aria-pressed="false">
+        <span class="viewswitch__emoji" aria-hidden="true">📡</span>
+        VIGIL 상황판
+      </button>
+      <button type="button" class="viewswitch__btn" data-view="archive" aria-pressed="false">
+        <span class="viewswitch__emoji" aria-hidden="true">🗂️</span>
+        ARCHIVE 기록실
       </button>
     </div>
   </div>
@@ -116,6 +124,85 @@
         <li class="legend__item legend__item--offline" data-legend="offline"><i aria-hidden="true"></i>자리 비움<b>0</b></li>
       </ul>
     </div>
+  </section>
+
+  <!-- ── VIGIL 상황판 ── -->
+  <section class="hud vigil" id="vigil" aria-label="VIGIL 상황판" hidden>
+    <header class="vigil__hero">
+      <ul class="vigil__stats" id="vigilStats" aria-label="상태별 유닛 수"></ul>
+
+      <div class="vigil__brand">
+        <p class="hud__kicker">OPERATION</p>
+        <h2 class="hud__mega">VIGIL</h2>
+        <div class="vigil__emblem" aria-hidden="true">
+          <span class="vigil__ring vigil__ring--a"></span>
+          <span class="vigil__ring vigil__ring--b"></span>
+          <span class="vigil__ring vigil__ring--c"></span>
+          <span class="vigil__scan"></span>
+          <span class="vigil__orb"></span>
+          <span class="vigil__spark vigil__spark--a"></span>
+          <span class="vigil__spark vigil__spark--b"></span>
+          <span class="vigil__spark vigil__spark--c"></span>
+        </div>
+      </div>
+
+      <p class="vigil__coretag"><span>ACTIVE</span><b>CORE-00</b></p>
+    </header>
+
+    <div class="vigil__meta" id="vigilMeta">
+      <div class="vigil__meta-head">
+        <span class="vigil__meta-orb" aria-hidden="true"></span>
+        <strong id="vigilMetaName">릴라 · KYU 지휘실</strong>
+        <span class="hud-pill" id="vigilMetaPill">● 작업중</span>
+        <button type="button" class="hud-btn hud-btn--ghost" id="vigilMetaEdit">편집</button>
+      </div>
+      <p class="vigil__meta-task" id="vigilMetaTask">—</p>
+      <div class="vigil__bars" id="vigilMetaBars"></div>
+    </div>
+
+    <div class="vigil__cmd">
+      <div class="vigil__cmd-row">
+        <label class="sr-only" for="vigilCmd">teamlead에 넘길 명령</label>
+        <input id="vigilCmd" type="text" maxlength="200" autocomplete="off"
+               placeholder="예: phoenix C 경로 기동 점검하고 로그만 요약해">
+        <button type="button" class="hud-btn hud-btn--accent" id="vigilCopyBtn">
+          <span aria-hidden="true">⌘</span><span id="vigilCopyLabel">teamlead 명령 복사</span>
+        </button>
+      </div>
+      <code class="vigil__cmd-preview is-placeholder" id="vigilCmdPreview">teamlead run "작업 지시" --backend codex</code>
+    </div>
+
+    <div class="hud-chips" id="vigilFilters" role="group" aria-label="유닛 상태 필터"></div>
+    <div class="hud-cards" id="vigilCards"></div>
+    <p class="hud-empty" id="vigilEmpty" hidden>이 상태에 걸린 유닛이 없어요.</p>
+    <p class="hud__foot">상태·진행률·메모는 이 브라우저에만 저장됩니다 · 카드의 <b>편집</b>에서 언제든 바꿀 수 있어요</p>
+  </section>
+
+  <!-- ── ARCHIVE 기록실 ── -->
+  <section class="hud archive" id="archive" aria-label="ARCHIVE 기록실" hidden>
+    <header class="archive__head">
+      <span class="archive__emblem" aria-hidden="true"><i></i></span>
+      <div class="archive__titles">
+        <p class="hud__kicker">OPERATION</p>
+        <h2 class="hud__mega hud__mega--sm">ARCHIVE</h2>
+        <p class="archive__sub">지휘실이 지나간 작업을 봉인해 둔 보관실</p>
+      </div>
+      <button type="button" class="hud-btn hud-btn--accent" id="archiveAddBtn">+ 기록 추가</button>
+    </header>
+
+    <p class="archive__stats" id="archiveStats"></p>
+
+    <div class="archive__search">
+      <label class="sr-only" for="archiveSearch">기록 검색</label>
+      <input id="archiveSearch" type="search" autocomplete="off" placeholder="작업 제목·워커·내용 검색">
+    </div>
+
+    <div class="hud-chips" id="archiveStatusFilters" role="group" aria-label="상태 필터"></div>
+    <div class="hud-chips hud-chips--workers" id="archiveWorkerFilters" role="group" aria-label="워커 필터"></div>
+
+    <div class="archive__list" id="archiveList"></div>
+    <p class="hud-empty" id="archiveEmpty" hidden>조건에 맞는 기록이 없어요. 검색어나 필터를 풀어 보세요.</p>
+    <p class="hud__foot">기록은 이 브라우저에만 저장됩니다 · 새 작업은 <b>+ 기록 추가</b>로 남겨 두세요</p>
   </section>
 
   <!-- ── 회의 설정 ── -->
@@ -313,6 +400,108 @@
   </div>
 </div>
 
+<!-- ── VIGIL 유닛 편집 모달 ── -->
+<div class="modal" id="vigilModal" hidden>
+  <div class="modal__scrim" data-close></div>
+  <div class="modal__panel modal__panel--hud" role="dialog" aria-modal="true" aria-labelledby="vigilModalTitle">
+    <div class="modal__scroll">
+      <div class="modal__head">
+        <div>
+          <span class="eyebrow">UNIT EDIT</span>
+          <h2 class="modal__title" id="vigilModalTitle">상황판 편집</h2>
+          <p class="modal__sub" id="vigilEditName">UNIT-01 · 릴라</p>
+        </div>
+        <button type="button" class="icon-btn" data-close aria-label="닫기">✕</button>
+      </div>
+
+      <form class="hud-form" id="vigilForm" autocomplete="off">
+        <input type="hidden" id="vigilEditId" value="">
+        <label>상태
+          <select id="vigilStatus">
+            <option value="working">● 작업중</option>
+            <option value="waiting">● 대기</option>
+            <option value="inactive">● 비활성</option>
+          </select>
+        </label>
+        <label>지금 하는 일
+          <textarea id="vigilTask" rows="2" maxlength="160" placeholder="예: VIGIL 상황판 검수 · 다음 명령 대기"></textarea>
+        </label>
+        <div class="hud-form__row">
+          <label><span id="vigilLabel1">세션</span> %
+            <input type="number" id="vigilPct1" min="0" max="100" step="1" inputmode="numeric">
+          </label>
+          <label><span id="vigilLabel2">주간</span> %
+            <input type="number" id="vigilPct2" min="0" max="100" step="1" inputmode="numeric">
+          </label>
+        </div>
+        <div class="hud-form__row">
+          <label>초기화 문구 1
+            <input id="vigilCap1" maxlength="60" placeholder="12월 14일 오전 4:00 초기화">
+          </label>
+          <label>초기화 문구 2
+            <input id="vigilCap2" maxlength="60" placeholder="12월 18일 오전 10:00 초기화">
+          </label>
+        </div>
+        <div class="hud-form__actions">
+          <button type="submit" class="primary-btn primary-btn--sm">저장</button>
+          <button type="button" class="hud-btn hud-btn--ghost" id="vigilResetBtn">기본값으로</button>
+          <button type="button" class="ghost-btn" data-close>취소</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ── ARCHIVE 기록 추가 모달 ── -->
+<div class="modal" id="archiveModal" hidden>
+  <div class="modal__scrim" data-close></div>
+  <div class="modal__panel modal__panel--hud" role="dialog" aria-modal="true" aria-labelledby="archiveModalTitle">
+    <div class="modal__scroll">
+      <div class="modal__head">
+        <div>
+          <span class="eyebrow">NEW RECORD</span>
+          <h2 class="modal__title" id="archiveModalTitle">기록 추가</h2>
+          <p class="modal__sub">지나간 작업을 봉인해 둘 기록으로 남깁니다.</p>
+        </div>
+        <button type="button" class="icon-btn" data-close aria-label="닫기">✕</button>
+      </div>
+
+      <form class="hud-form" id="archiveForm" autocomplete="off">
+        <label>작업 제목
+          <input id="arcTitle" maxlength="80" required placeholder="예: 피닉스 C 경로 장중 점검">
+        </label>
+        <div class="hud-form__row">
+          <label>날짜
+            <input id="arcDate" type="date" required>
+          </label>
+          <label>상태
+            <select id="arcStatus">
+              <option value="open">진행중</option>
+              <option value="done">완료</option>
+              <option value="waiting">대기</option>
+              <option value="hold">보류</option>
+            </select>
+          </label>
+        </div>
+        <fieldset>
+          <legend>워커 (복수 선택)</legend>
+          <div class="hud-checks" id="arcWorkers"></div>
+        </fieldset>
+        <label>요약
+          <textarea id="arcSummary" rows="3" maxlength="300" placeholder="무엇을 했고 어디까지 끝났는지 한두 문장으로"></textarea>
+        </label>
+        <label>상세 (줄바꿈으로 항목 구분)
+          <textarea id="arcDetails" rows="4" maxlength="900" placeholder="산출물 경로, 검증 결과, 남은 일"></textarea>
+        </label>
+        <div class="hud-form__actions">
+          <button type="submit" class="primary-btn primary-btn--sm">기록 저장</button>
+          <button type="button" class="ghost-btn" data-close>취소</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <noscript>
@@ -321,6 +510,6 @@
   </div>
 </noscript>
 
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

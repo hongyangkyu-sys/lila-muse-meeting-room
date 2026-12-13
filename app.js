@@ -1532,16 +1532,23 @@
       ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
   }
 
+  var VIEWS = ['basic', 'office', 'vigil', 'archive'];
   function setView(view) {
-    state.view = view === 'office' ? 'office' : 'basic';
+    state.view = VIEWS.indexOf(view) !== -1 ? view : 'basic';
     var office = state.view === 'office';
     if (el.office) el.office.hidden = !office;
+    if (el.vigil) el.vigil.hidden = state.view !== 'vigil';
+    if (el.archive) el.archive.hidden = state.view !== 'archive';
     document.body.classList.toggle('view-office', office);
+    document.body.classList.toggle('view-vigil', state.view === 'vigil');
+    document.body.classList.toggle('view-archive', state.view === 'archive');
     $$('.viewswitch__btn').forEach(function (btn) {
       var on = btn.getAttribute('data-view') === state.view;
       btn.classList.toggle('is-on', on);
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    if (state.view === 'vigil') { vigilBoard = readVigil(); renderVigil(); }
+    if (state.view === 'archive') { archiveOps = readArchive(); renderArchive(); }
     savePrefs();
   }
 
@@ -1982,6 +1989,644 @@
     el.setup.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  /* ─────────────────────────────────────────
+     10-C. VIGIL 상황판 · ARCHIVE 기록실
+     ───────────────────────────────────────── */
+  var VIGIL_KEY = 'lila-vigil-board-v1';
+  var ARCHIVE_KEY = 'lila-archive-ops-v1';
+
+  var VIGIL_STATUS = {
+    working: { label: '작업중', tone: 'cyan' },
+    waiting: { label: '대기', tone: 'amber' },
+    inactive: { label: '비활성', tone: 'violet' }
+  };
+  var ARCHIVE_STATUS = {
+    open: { label: '진행중', tone: 'cyan' },
+    done: { label: '완료', tone: 'mint' },
+    waiting: { label: '대기', tone: 'amber' },
+    hold: { label: '보류', tone: 'muted' }
+  };
+  var ARCHIVE_WORKERS = ['릴라', '뮤즈', '루나', '챗GPT·코덱스', '제미나이'];
+
+  var VIGIL_META_DEFAULT = {
+    id: 'meta', name: '릴라 · KYU 지휘실', status: 'working',
+    task: '5유닛 관제 중 · 다음 명령 대기',
+    bars: [
+      { label: '세션', pct: 64, cap: '12월 14일 오전 4:00 초기화' },
+      { label: '토큰', pct: 38, cap: '이번 주 38% 사용 · 5시간 창 리셋 대기' }
+    ]
+  };
+
+  var VIGIL_UNITS_DEFAULT = [
+    {
+      id: 'UNIT-01', pid: 'lila', name: '릴라', unit: 'Pickle 메인 비서 · 지휘/검수',
+      status: 'working', task: 'VIGIL·ARCHIVE 상황판 업그레이드 검수 · 저녁 작업 지휘',
+      bars: [
+        { label: '세션', pct: 71, cap: '12월 14일 오전 4:00 초기화' },
+        { label: '주간', pct: 58, cap: '12월 18일 오전 10:00 초기화' }
+      ]
+    },
+    {
+      id: 'UNIT-02', pid: 'muse', name: '뮤즈', unit: 'Meta Muse · 기획/브레인스토밍',
+      status: 'waiting', task: '크몽 전자책 v1.1 패키징 마감 · 다음 브리프 대기',
+      bars: [
+        { label: '세션', pct: 46, cap: '12월 13일 오후 9:40 초기화' },
+        { label: '주간', pct: 39, cap: '12월 18일 오전 10:00 초기화' }
+      ]
+    },
+    {
+      id: 'UNIT-03', pid: 'luna', name: '루나', unit: '루나 비서 · 병렬 협업/크로스체크',
+      status: 'waiting', task: '병렬 협업 크로스체크 대기 · 다음 확인 요청 없음',
+      bars: [
+        { label: '세션', pct: 24, cap: '12월 13일 오후 7:20 초기화' },
+        { label: '주간', pct: 44, cap: '12월 17일 오전 10:00 초기화' }
+      ]
+    },
+    {
+      id: 'UNIT-04', pid: 'gpt', name: '챗GPT · 코덱스', unit: '집 PC Codex CLI + gstack + teamlead',
+      status: 'waiting', task: 'gstack 안전가드 설치 완료 · 첫 실행 훅 승인 대기',
+      bars: [
+        { label: '세션', pct: 57, cap: '12월 13일 오후 10:00 초기화' },
+        { label: '주간', pct: 61, cap: '12월 18일 오전 10:00 초기화' }
+      ]
+    },
+    {
+      id: 'UNIT-05', pid: 'gemini', name: '제미나이', unit: '자판기/블로그/초안 생성',
+      status: 'inactive', task: '자판기 v5.0 초안 생성 마감 · 다음 호출 대기',
+      bars: [
+        { label: '세션', pct: 12, cap: '12월 13일 오후 6:00 초기화' },
+        { label: '주간', pct: 33, cap: '12월 16일 오전 10:00 초기화' }
+      ]
+    }
+  ];
+
+  var ARCHIVE_SEED = [
+    {
+      id: 'OP-261213-04', date: '2026-12-13', status: 'done', seed: true,
+      title: '겨울 난방비 블로그 19편 발행·검수', workers: ['릴라', '제미나이'],
+      summary: 'thanksalway 겨울 난방비 절약 글의 초안·실사 3컷·발행 검수를 마무리했습니다.',
+      details: [
+        '제미나이 — 글감·목차·본문 초안 생성',
+        '릴라 — 공식 수칙 6가지 사실 검수, 실사 3컷 프롬프트 점검',
+        '발행 후 메타 설명·내부 링크·색인 요청 확인'
+      ]
+    },
+    {
+      id: 'OP-261213-03', date: '2026-12-13', status: 'done', seed: true,
+      title: '크몽 전자책 v1.1 올인원 패키징', workers: ['릴라', '루나', '뮤즈'],
+      summary: '필명 사랑한데이 · 단일 상품(14,900원 → 얼리버드 10,000원) 기준으로 상세페이지·PDF·등록 ZIP을 묶었습니다.',
+      details: [
+        'A4 30쪽 PDF — 목차 18개 항목 쪽번호 대조 완료',
+        '대표 썸네일 652×488 · 미리보기 5장 준비',
+        '등록용 ZIP 289KB · 상세페이지 최종본 검수'
+      ]
+    },
+    {
+      id: 'OP-261213-02', date: '2026-12-13', status: 'done', seed: true,
+      title: '집 PC Codex gstack 안전가드 설치', workers: ['릴라', '챗GPT·코덱스'],
+      summary: '집 PC Codex CLI에 gstack 가드 훅과 context-mode 훅을 붙이고 첫 실행 신뢰 프롬프트를 정리했습니다.',
+      details: [
+        'Paseo 502 장애 뒤 재설치로 마무리',
+        'Codex 첫 실행 시 "Trust all and continue" 1회 승인 필요',
+        '훅 신뢰 승인 뒤 가드가 실제로 작동하는지 확인'
+      ]
+    },
+    {
+      id: 'OP-261213-01', date: '2026-12-13', status: 'done', seed: true,
+      title: '블로그 자판기 스튜디오 v5.0 제작', workers: ['릴라', '제미나이'],
+      summary: '블로그 자판기 스튜디오 v5.0을 완성하고 실제 API 키·실기기 확인 항목을 남겼습니다.',
+      details: [
+        '4단계 이미지 프롬프트 · 실사 3컷 생성 흐름 정리',
+        '크몽 전자책 v1.1 기본 포함 버전으로 연결',
+        '실제 API 키 입력·실기기 검증은 사용자 확인 대기'
+      ]
+    },
+    {
+      id: 'OP-261212-02', date: '2026-12-12', status: 'done', seed: true,
+      title: 'Market Radar D3 R4-R1 1회 실행 PASS', workers: ['릴라', '루나', '챗GPT·코덱스'],
+      summary: 'D3 Fixture Replay R4-R1을 1회 실행해 PASS를 확인했습니다.',
+      details: [
+        'D3 Fixture Replay · R4-R1 시나리오 1회 실행 PASS',
+        '재현 로그 보관 · 이중 검증 절차 유지',
+        'Phase 2 오프라인 프로비저닝 검증 흐름 계속'
+      ]
+    },
+    {
+      id: 'OP-261212-01', date: '2026-12-12', status: 'done', seed: true,
+      title: '피닉스 자동매매 C 배포·기동 점검', workers: ['릴라', '챗GPT·코덱스'],
+      summary: '피닉스 자동매매 C 경로를 배포하고 기동 점검·Control Center 검수를 마쳤습니다.',
+      details: [
+        'C 경로 배포 및 기동 로그 확인',
+        'Control Center V646 · G드라이브 검수',
+        '월요일 장중 READ_ONLY 점검 예약'
+      ]
+    }
+  ];
+
+  var vigilBoard = null;
+  var vigilFilter = 'all';
+  var archiveOps = [];
+  var archiveOpen = {};
+  var archiveFilter = { status: 'all', worker: 'all', q: '' };
+
+  function isPct(v) {
+    var n = Number(v);
+    if (!isFinite(n)) return 0;
+    return Math.max(0, Math.min(100, Math.round(n)));
+  }
+
+  function mergeVigil(base, saved) {
+    var out = {
+      id: base.id, pid: base.pid, name: base.name, unit: base.unit,
+      status: base.status, task: base.task,
+      bars: base.bars.map(function (b) { return { label: b.label, pct: b.pct, cap: b.cap }; })
+    };
+    if (!saved || typeof saved !== 'object') return out;
+    if (VIGIL_STATUS[saved.status]) out.status = saved.status;
+    if (typeof saved.task === 'string' && saved.task.trim()) out.task = saved.task.slice(0, 160);
+    if (Array.isArray(saved.bars)) {
+      out.bars.forEach(function (bar, i) {
+        var s = saved.bars[i];
+        if (!s) return;
+        if (s.pct !== undefined) bar.pct = isPct(s.pct);
+        if (typeof s.cap === 'string') bar.cap = s.cap.slice(0, 60);
+      });
+    }
+    return out;
+  }
+
+  function readVigil() {
+    var store = {};
+    try { store = JSON.parse(localStorage.getItem(VIGIL_KEY) || '{}') || {}; } catch (e) { store = {}; }
+    var meta = mergeVigil(VIGIL_META_DEFAULT, store.meta);
+    meta.name = VIGIL_META_DEFAULT.name;
+    return {
+      meta: meta,
+      units: VIGIL_UNITS_DEFAULT.map(function (u) {
+        return mergeVigil(u, store.units && store.units[u.id]);
+      })
+    };
+  }
+
+  function slimVigil(x) {
+    return {
+      status: x.status, task: x.task,
+      bars: x.bars.map(function (b) { return { pct: b.pct, cap: b.cap }; })
+    };
+  }
+
+  function saveVigil() {
+    var payload = { meta: slimVigil(vigilBoard.meta), units: {} };
+    vigilBoard.units.forEach(function (u) { payload.units[u.id] = slimVigil(u); });
+    try { localStorage.setItem(VIGIL_KEY, JSON.stringify(payload)); } catch (e) {}
+  }
+
+  function hudBar(bar) {
+    var pct = isPct(bar.pct);
+    return '<div class="hud-bar">' +
+      '<div class="hud-bar__top"><span>' + esc(bar.label) + '</span><b>' + pct + '%</b></div>' +
+      '<div class="hud-bar__track" role="img" aria-label="' + esc(bar.label) + ' ' + pct + '%"><span style="width:' + pct + '%"></span></div>' +
+      (bar.cap ? '<small>' + esc(bar.cap) + '</small>' : '') +
+      '</div>';
+  }
+
+  function hudPill(statusMap, key) {
+    var st = statusMap[key] || statusMap.waiting || statusMap.done;
+    return '<span class="hud-pill' + (st.tone !== 'cyan' ? ' hud-pill--' + st.tone : '') + '">' +
+      '<i aria-hidden="true"></i>' + st.label + '</span>';
+  }
+
+  function renderVigilMeta() {
+    var m = vigilBoard.meta;
+    var st = VIGIL_STATUS[m.status] || VIGIL_STATUS.waiting;
+    el.vigilMetaTask.textContent = m.task;
+    el.vigilMetaPill.className = 'hud-pill' + (st.tone !== 'cyan' ? ' hud-pill--' + st.tone : '');
+    el.vigilMetaPill.innerHTML = '<i aria-hidden="true"></i>' + st.label;
+    el.vigilMetaBars.innerHTML = m.bars.map(hudBar).join('');
+  }
+
+  function vigilCard(u) {
+    var st = VIGIL_STATUS[u.status] || VIGIL_STATUS.waiting;
+    return '<article class="unit-card unit-card--' + st.tone + '" data-unit="' + esc(u.id) + '">' +
+      '<div class="unit-card__art">' + (CHARACTERS[u.pid] || '') +
+        '<span class="unit-card__id">' + esc(u.id) + '</span>' +
+        hudPill(VIGIL_STATUS, u.status) +
+      '</div>' +
+      '<h3 class="unit-card__name">' + esc(u.name) + '<small>' + esc(u.unit) + '</small></h3>' +
+      '<p class="unit-card__task">' + esc(u.task) + '</p>' +
+      '<div class="unit-card__bars">' + u.bars.map(hudBar).join('') + '</div>' +
+      '<button type="button" class="hud-btn hud-btn--ghost unit-card__edit" data-vedit="' + esc(u.id) + '">편집</button>' +
+      '</article>';
+  }
+
+  function renderVigil() {
+    var counts = { working: 0, waiting: 0, inactive: 0 };
+    vigilBoard.units.forEach(function (u) { if (counts[u.status] !== undefined) counts[u.status] += 1; });
+
+    el.vigilStats.innerHTML = ['working', 'waiting', 'inactive'].map(function (k) {
+      return '<li class="vigil__stat" data-status="' + k + '"><i aria-hidden="true"></i>' +
+        VIGIL_STATUS[k].label + '<b>' + counts[k] + '</b></li>';
+    }).join('');
+
+    renderVigilMeta();
+
+    var chips = [{ key: 'all', label: '전체', count: vigilBoard.units.length }].concat(
+      ['working', 'waiting', 'inactive'].map(function (k) {
+        return { key: k, label: VIGIL_STATUS[k].label, count: counts[k] };
+      })
+    );
+    el.vigilFilters.innerHTML = chips.map(function (c) {
+      var on = vigilFilter === c.key;
+      var count = c.key === 'all' ? '(' + c.count + ')' : c.count;
+      return '<button type="button" class="hud-chip' + (on ? ' is-on' : '') + '" data-vfilter="' + c.key + '" aria-pressed="' + on + '">' +
+        c.label + ' <b>' + count + '</b></button>';
+    }).join('');
+
+    var list = vigilBoard.units.filter(function (u) { return vigilFilter === 'all' || u.status === vigilFilter; });
+    el.vigilCards.innerHTML = list.map(vigilCard).join('');
+    el.vigilEmpty.hidden = list.length > 0;
+  }
+
+  function findVigilTarget(id) {
+    if (id === 'meta') return vigilBoard.meta;
+    return vigilBoard.units.filter(function (u) { return u.id === id; })[0] || null;
+  }
+
+  function openVigilEditor(id) {
+    var t = findVigilTarget(id);
+    if (!t) return;
+    el.vigilEditId.value = id;
+    el.vigilEditName.textContent = id === 'meta' ? '지휘실 전체 상태 · 세션 / 토큰' : id + ' · ' + t.name;
+    el.vigilModalTitle.textContent = id === 'meta' ? '지휘실 편집' : '유닛 편집';
+    el.vigilStatus.value = t.status;
+    el.vigilTask.value = t.task;
+    el.vigilPct1.value = isPct(t.bars[0].pct);
+    el.vigilPct2.value = isPct(t.bars[1].pct);
+    el.vigilCap1.value = t.bars[0].cap || '';
+    el.vigilCap2.value = t.bars[1].cap || '';
+    el.vigilLabel1.textContent = t.bars[0].label;
+    el.vigilLabel2.textContent = t.bars[1].label;
+    openModal(el.vigilModal);
+  }
+
+  function saveVigilEditor(e) {
+    e.preventDefault();
+    var t = findVigilTarget(el.vigilEditId.value);
+    if (!t) return;
+    if (VIGIL_STATUS[el.vigilStatus.value]) t.status = el.vigilStatus.value;
+    t.task = el.vigilTask.value.trim().slice(0, 160) || '—';
+    t.bars[0].pct = isPct(el.vigilPct1.value);
+    t.bars[1].pct = isPct(el.vigilPct2.value);
+    t.bars[0].cap = el.vigilCap1.value.trim().slice(0, 60);
+    t.bars[1].cap = el.vigilCap2.value.trim().slice(0, 60);
+    saveVigil();
+    renderVigil();
+    closeModal(el.vigilModal);
+    toast('상황판을 업데이트했어요');
+  }
+
+  function resetVigilEditor() {
+    var id = el.vigilEditId.value;
+    var def = id === 'meta' ? VIGIL_META_DEFAULT : VIGIL_UNITS_DEFAULT.filter(function (u) { return u.id === id; })[0];
+    if (!def) return;
+    var fresh = mergeVigil(def, null);
+    if (id === 'meta') {
+      vigilBoard.meta = fresh;
+    } else {
+      vigilBoard.units = vigilBoard.units.map(function (u) { return u.id === id ? fresh : u; });
+    }
+    saveVigil();
+    renderVigil();
+    closeModal(el.vigilModal);
+    toast('기본값으로 되돌렸어요');
+  }
+
+  function teamleadCommand() {
+    var prompt = (el.vigilCmd.value || '').trim();
+    if (!prompt) return '';
+    return 'teamlead run "' + prompt.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '" --backend codex';
+  }
+
+  function updateCmdPreview() {
+    var cmd = teamleadCommand();
+    el.vigilCmdPreview.textContent = cmd || 'teamlead run "작업 지시" --backend codex';
+    el.vigilCmdPreview.classList.toggle('is-placeholder', !cmd);
+  }
+
+  function copyTeamleadCmd() {
+    var cmd = teamleadCommand();
+    if (!cmd) {
+      toast('넘길 명령을 먼저 적어 주세요');
+      el.vigilCmd.focus();
+      return;
+    }
+    var done = function () {
+      var label = el.vigilCopyLabel;
+      var original = label.textContent;
+      label.textContent = '복사됨 ✓';
+      el.vigilCopyBtn.classList.add('is-done');
+      setTimeout(function () {
+        label.textContent = original;
+        el.vigilCopyBtn.classList.remove('is-done');
+      }, 1600);
+      toast('teamlead 명령을 복사했어요');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(cmd).then(done, function () { fallbackCopy(cmd, done); });
+    } else {
+      fallbackCopy(cmd, done);
+    }
+  }
+
+  /* ── ARCHIVE ── */
+  function normalizeOp(r) {
+    return {
+      id: String(r.id || ''),
+      date: String(r.date || ''),
+      status: ARCHIVE_STATUS[r.status] ? r.status : 'done',
+      title: String(r.title || '').slice(0, 80),
+      workers: Array.isArray(r.workers) ? r.workers.filter(function (w) { return ARCHIVE_WORKERS.indexOf(w) !== -1; }) : [],
+      summary: String(r.summary || '').slice(0, 300),
+      details: Array.isArray(r.details) ? r.details.filter(Boolean).map(String).slice(0, 12) : [],
+      seed: !!r.seed
+    };
+  }
+
+  function readSavedOps() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || '[]');
+      if (!Array.isArray(raw)) return [];
+      return raw.filter(function (r) { return r && r.id && r.title; }).map(normalizeOp);
+    } catch (e) { return []; }
+  }
+
+  function writeSavedOps(list) {
+    try { localStorage.setItem(ARCHIVE_KEY, JSON.stringify(list.slice(0, 200))); } catch (e) {}
+  }
+
+  function readArchive() {
+    return ARCHIVE_SEED.map(normalizeOp).concat(readSavedOps());
+  }
+
+  function sortOps(list) {
+    return list.slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      if (a.id === b.id) return 0;
+      return a.id < b.id ? 1 : -1;
+    });
+  }
+
+  function statusOptions(current) {
+    return ['open', 'done', 'waiting', 'hold'].map(function (k) {
+      return '<option value="' + k + '"' + (k === current ? ' selected' : '') + '>' + ARCHIVE_STATUS[k].label + '</option>';
+    }).join('');
+  }
+
+  function opCard(o) {
+    var st = ARCHIVE_STATUS[o.status] || ARCHIVE_STATUS.done;
+    var open = !!archiveOpen[o.id];
+    var workers = o.workers.length ? o.workers : ['미지정'];
+    var details = o.details.length ? o.details : ['상세 기록 없음'];
+    return '<article class="op-card" data-op="' + esc(o.id) + '" data-status="' + o.status + '">' +
+      '<div class="op-card__head">' +
+        '<span class="op-card__id">' + esc(o.id) + '</span>' +
+        '<time class="op-card__date" datetime="' + esc(o.date) + '">' + esc(o.date) + '</time>' +
+        hudPill(ARCHIVE_STATUS, o.status) +
+      '</div>' +
+      '<h3 class="op-card__title">' + esc(o.title) + '</h3>' +
+      '<ul class="op-card__workers">' + workers.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>' +
+      (o.summary ? '<p class="op-card__summary">' + esc(o.summary) + '</p>' : '') +
+      '<button type="button" class="op-card__detail" data-opdetail="' + esc(o.id) + '" aria-expanded="' + open + '">DETAIL ' + (open ? '▲' : '▼') + '</button>' +
+      '<div class="op-card__full"' + (open ? '' : ' hidden') + '>' +
+        '<ul>' + details.map(function (d) { return '<li>' + esc(d) + '</li>'; }).join('') + '</ul>' +
+        (o.seed
+          ? '<p class="op-card__stamp">SEALED · 기본 기록</p>'
+          : '<div class="op-card__controls">' +
+              '<label>상태 <select data-opstatus="' + esc(o.id) + '">' + statusOptions(o.status) + '</select></label>' +
+              '<button type="button" class="hud-btn hud-btn--danger" data-opdel="' + esc(o.id) + '">기록 삭제</button>' +
+              '<span class="op-card__stamp">USER · 이 브라우저에만</span>' +
+            '</div>') +
+      '</div>' +
+      '</article>';
+  }
+
+  function renderArchive() {
+    archiveOps = sortOps(archiveOps);
+    var counts = { all: archiveOps.length, open: 0, done: 0, waiting: 0, hold: 0 };
+    archiveOps.forEach(function (o) { counts[o.status] = (counts[o.status] || 0) + 1; });
+
+    el.archiveStats.innerHTML = '전체 <b>' + counts.all + '</b>건 <span>·</span> 진행중 <b class="is-open">' + counts.open +
+      '</b>건 <span>·</span> 완료 <b class="is-done">' + counts.done + '</b>건';
+
+    el.archiveStatusFilters.innerHTML = ['all', 'open', 'done', 'waiting', 'hold'].map(function (k) {
+      var on = archiveFilter.status === k;
+      var label = k === 'all' ? '전체' : ARCHIVE_STATUS[k].label;
+      return '<button type="button" class="hud-chip' + (on ? ' is-on' : '') + '" data-afilter="' + k + '" aria-pressed="' + on + '">' + label + '</button>';
+    }).join('');
+
+    el.archiveWorkerFilters.innerHTML = ARCHIVE_WORKERS.map(function (w) {
+      var on = archiveFilter.worker === w;
+      return '<button type="button" class="hud-chip' + (on ? ' is-on' : '') + '" data-wfilter="' + esc(w) + '" aria-pressed="' + on + '">' + esc(w) + '</button>';
+    }).join('');
+
+    var q = (archiveFilter.q || '').trim().toLowerCase();
+    var list = archiveOps.filter(function (o) {
+      if (archiveFilter.status !== 'all' && o.status !== archiveFilter.status) return false;
+      if (archiveFilter.worker !== 'all' && o.workers.indexOf(archiveFilter.worker) === -1) return false;
+      if (!q) return true;
+      var hay = [o.id, o.title, o.summary].concat(o.workers, o.details).join(' ').toLowerCase();
+      return hay.indexOf(q) !== -1;
+    });
+
+    el.archiveList.innerHTML = list.map(opCard).join('');
+    el.archiveEmpty.hidden = list.length > 0;
+    el.archiveList.hidden = list.length === 0;
+  }
+
+  function todayISO() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  function nextOpId(dateISO) {
+    var compact = String(dateISO).replace(/-/g, '').slice(2);
+    var prefix = 'OP-' + compact + '-';
+    var max = 0;
+    archiveOps.forEach(function (o) {
+      if (o.id.indexOf(prefix) !== 0) return;
+      var n = parseInt(o.id.slice(prefix.length), 10);
+      if (isFinite(n) && n > max) max = n;
+    });
+    return prefix + pad(max + 1);
+  }
+
+  function openArchiveForm() {
+    el.arcTitle.value = '';
+    el.arcDate.value = todayISO();
+    el.arcStatus.value = 'open';
+    el.arcSummary.value = '';
+    el.arcDetails.value = '';
+    $$('input[data-arcworker]').forEach(function (c) { c.checked = false; });
+    openModal(el.archiveModal);
+    setTimeout(function () { try { el.arcTitle.focus({ preventScroll: true }); } catch (e) {} }, 90);
+  }
+
+  function saveArchiveRecord(e) {
+    e.preventDefault();
+    var title = el.arcTitle.value.trim();
+    if (!title) { toast('작업 제목을 적어 주세요'); el.arcTitle.focus(); return; }
+    var workers = $$('input[data-arcworker]').filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
+    if (!workers.length) { toast('워커를 한 명 이상 골라 주세요'); return; }
+    var date = el.arcDate.value || todayISO();
+    var details = el.arcDetails.value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 12);
+    var rec = {
+      id: nextOpId(date), date: date, status: el.arcStatus.value, title: title,
+      workers: workers, summary: el.arcSummary.value.trim(), details: details, seed: false
+    };
+    var saved = readSavedOps();
+    saved.push(rec);
+    writeSavedOps(saved);
+    archiveOps = readArchive();
+    archiveFilter = { status: 'all', worker: 'all', q: '' };
+    el.archiveSearch.value = '';
+    renderArchive();
+    closeModal(el.archiveModal);
+    toast(rec.id + ' 기록을 보관했어요');
+  }
+
+  function changeOpStatus(id, status) {
+    if (!ARCHIVE_STATUS[status]) return;
+    var saved = readSavedOps();
+    var found = false;
+    saved.forEach(function (r) { if (r.id === id) { r.status = status; found = true; } });
+    if (!found) return;
+    writeSavedOps(saved);
+    archiveOps = readArchive();
+    renderArchive();
+    toast('상태를 ' + ARCHIVE_STATUS[status].label + josa(ARCHIVE_STATUS[status].label, 'ro') + ' 바꿨어요');
+  }
+
+  function deleteOp(id) {
+    var saved = readSavedOps();
+    var target = saved.filter(function (r) { return r.id === id; })[0];
+    if (!target) return;
+    if (!window.confirm('"' + target.title + '" 기록을 지울까요? 되돌릴 수 없어요.')) return;
+    writeSavedOps(saved.filter(function (r) { return r.id !== id; }));
+    delete archiveOpen[id];
+    archiveOps = readArchive();
+    renderArchive();
+    toast('기록을 지웠어요');
+  }
+
+  function initVigil() {
+    el.vigil = $('#vigil');
+    el.vigilStats = $('#vigilStats');
+    el.vigilMetaPill = $('#vigilMetaPill');
+    el.vigilMetaTask = $('#vigilMetaTask');
+    el.vigilMetaBars = $('#vigilMetaBars');
+    el.vigilFilters = $('#vigilFilters');
+    el.vigilCards = $('#vigilCards');
+    el.vigilEmpty = $('#vigilEmpty');
+    el.vigilCmd = $('#vigilCmd');
+    el.vigilCmdPreview = $('#vigilCmdPreview');
+    el.vigilCopyBtn = $('#vigilCopyBtn');
+    el.vigilCopyLabel = $('#vigilCopyLabel');
+    el.vigilModal = $('#vigilModal');
+    el.vigilModalTitle = $('#vigilModalTitle');
+    el.vigilForm = $('#vigilForm');
+    el.vigilEditId = $('#vigilEditId');
+    el.vigilEditName = $('#vigilEditName');
+    el.vigilStatus = $('#vigilStatus');
+    el.vigilTask = $('#vigilTask');
+    el.vigilPct1 = $('#vigilPct1');
+    el.vigilPct2 = $('#vigilPct2');
+    el.vigilCap1 = $('#vigilCap1');
+    el.vigilCap2 = $('#vigilCap2');
+    el.vigilLabel1 = $('#vigilLabel1');
+    el.vigilLabel2 = $('#vigilLabel2');
+
+    vigilBoard = readVigil();
+    renderVigil();
+    updateCmdPreview();
+
+    el.vigilFilters.addEventListener('click', function (e) {
+      var chip = e.target.closest('[data-vfilter]');
+      if (!chip) return;
+      vigilFilter = chip.getAttribute('data-vfilter');
+      renderVigil();
+    });
+    el.vigilCards.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-vedit]');
+      if (!btn) return;
+      openVigilEditor(btn.getAttribute('data-vedit'));
+    });
+    $('#vigilMetaEdit').addEventListener('click', function () { openVigilEditor('meta'); });
+    el.vigilCmd.addEventListener('input', updateCmdPreview);
+    el.vigilCopyBtn.addEventListener('click', copyTeamleadCmd);
+    el.vigilForm.addEventListener('submit', saveVigilEditor);
+    $('#vigilResetBtn').addEventListener('click', resetVigilEditor);
+  }
+
+  function initArchive() {
+    el.archive = $('#archive');
+    el.archiveStats = $('#archiveStats');
+    el.archiveSearch = $('#archiveSearch');
+    el.archiveStatusFilters = $('#archiveStatusFilters');
+    el.archiveWorkerFilters = $('#archiveWorkerFilters');
+    el.archiveList = $('#archiveList');
+    el.archiveEmpty = $('#archiveEmpty');
+    el.archiveModal = $('#archiveModal');
+    el.archiveForm = $('#archiveForm');
+    el.arcTitle = $('#arcTitle');
+    el.arcDate = $('#arcDate');
+    el.arcStatus = $('#arcStatus');
+    el.arcSummary = $('#arcSummary');
+    el.arcDetails = $('#arcDetails');
+    el.arcWorkers = $('#arcWorkers');
+
+    el.arcWorkers.innerHTML = ARCHIVE_WORKERS.map(function (w) {
+      return '<label><input type="checkbox" value="' + esc(w) + '" data-arcworker> ' + esc(w) + '</label>';
+    }).join('');
+
+    archiveOps = readArchive();
+    renderArchive();
+
+    $('#archiveAddBtn').addEventListener('click', openArchiveForm);
+    el.archiveForm.addEventListener('submit', saveArchiveRecord);
+    el.archiveSearch.addEventListener('input', function () {
+      archiveFilter.q = el.archiveSearch.value;
+      renderArchive();
+    });
+    el.archiveStatusFilters.addEventListener('click', function (e) {
+      var chip = e.target.closest('[data-afilter]');
+      if (!chip) return;
+      archiveFilter.status = chip.getAttribute('data-afilter');
+      renderArchive();
+    });
+    el.archiveWorkerFilters.addEventListener('click', function (e) {
+      var chip = e.target.closest('[data-wfilter]');
+      if (!chip) return;
+      var w = chip.getAttribute('data-wfilter');
+      archiveFilter.worker = archiveFilter.worker === w ? 'all' : w;
+      renderArchive();
+    });
+    el.archiveList.addEventListener('click', function (e) {
+      var detail = e.target.closest('[data-opdetail]');
+      if (detail) {
+        var id = detail.getAttribute('data-opdetail');
+        archiveOpen[id] = !archiveOpen[id];
+        renderArchive();
+        return;
+      }
+      var del = e.target.closest('[data-opdel]');
+      if (del) deleteOp(del.getAttribute('data-opdel'));
+    });
+    el.archiveList.addEventListener('change', function (e) {
+      var sel = e.target.closest('[data-opstatus]');
+      if (sel) changeOpStatus(sel.getAttribute('data-opstatus'), sel.value);
+    });
+  }
+
   function init() {
     el.setup = $('#setup');
     el.topicForm = $('#topicForm');
@@ -2030,6 +2675,9 @@
     el.motionBtn = $('#motionBtn');
     el.motionLabel = $('#motionLabel');
 
+    initVigil();
+    initArchive();
+
     renderPeople();
     EMPTY_HTML = el.thread.innerHTML;
 
@@ -2054,7 +2702,7 @@
     renderOffice();
     var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     setMotion(typeof p.motion === 'boolean' ? p.motion : !reduceMotion);
-    setView(p.view === 'office' ? 'office' : 'basic');
+    setView(p.view || 'basic');
     officeHome();
     officeClockTick();
     setInterval(officeClockTick, 1000);
