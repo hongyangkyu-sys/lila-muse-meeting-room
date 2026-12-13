@@ -1738,10 +1738,13 @@ body.view-archive .disclaimer { display: none; }
 .hud-checks input { width: 14px; height: 14px; accent-color: #38bdf8; }
 .hud-form__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
 
-/* 좁은 화면: 보기 전환 두 줄 배치 */
+/* 좁은 화면: 보기 전환 2×2 배치 */
 @media (max-width: 700px) {
-  .viewswitch { flex-wrap: wrap; justify-content: center; border-radius: 22px; }
-  .viewswitch__btn { padding: 8px 14px; font-size: 12.6px; }
+  .viewswitch {
+    display: grid; grid-template-columns: 1fr 1fr;
+    width: min(100%, 430px); border-radius: 20px;
+  }
+  .viewswitch__btn { justify-content: center; padding: 9px 10px; font-size: 12.4px; }
 }
 
 /* 넓은 화면: VIGIL 상단 3열 */
@@ -1757,7 +1760,6 @@ body.view-archive .disclaimer { display: none; }
   .vigil__cmd-row { flex-direction: column; }
   .vigil__cmd-row .hud-btn { justify-content: center; padding: 10px 12px; }
   .vigil__meta-head strong { font-size: 15.4px; }
-  .vigil__meta-head .hud-btn { margin-left: 0; }
   .unit-card__task { min-height: 0; }
   .archive__head { gap: 10px; }
   .archive__head > .hud-btn { margin-left: 0; width: 100%; padding: 10px 12px; }
