@@ -49,12 +49,12 @@
 
   var PROVIDERS = {
     openai: {
-      id: 'openai', name: 'OpenAI', model: 'gpt-4o-mini', prefix: 'sk-',
+      id: 'openai', name: 'OpenAI', model: 'gpt-4o-mini', prefix: 'sk-', prefixes: ['sk-'],
       base: 'https://api.openai.com/v1',
       models: ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'gpt-4.1']
     },
     gemini: {
-      id: 'gemini', name: 'Gemini', model: 'gemini-2.5-flash', prefix: 'AIza',
+      id: 'gemini', name: 'Gemini', model: 'gemini-2.5-flash', prefix: 'AIza / AQ.', prefixes: ['AIza', 'AQ.'],
       base: 'https://generativelanguage.googleapis.com/v1beta',
       models: ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-pro']
     }
@@ -200,7 +200,8 @@
     var s = (err && err.apiMessage) ? String(err.apiMessage).slice(0, 180) : '';
     /* 응답이 키 일부를 돌려줘도 화면에는 남기지 않는다 */
     return s.replace(/sk-[A-Za-z0-9\-_*]{4,}/g, 'sk-••••')
-            .replace(/AIza[A-Za-z0-9\-_]{4,}/g, 'AIza••••');
+            .replace(/AIza[A-Za-z0-9\-_]{4,}/g, 'AIza••••')
+            .replace(/AQ\.[A-Za-z0-9\-_.]{4,}/g, 'AQ.••••');
   }
 
   /* POST 실패가 CORS에 가려졌을 때 GET으로 키 상태만 따로 확인한다 */
@@ -545,7 +546,8 @@
     var val = String(input.value || '').trim();
     if (!val) { toast('키를 입력해 주세요'); input.focus(); return; }
     if (val.length < 20) { toast('키가 너무 짧아요. 다시 확인해 주세요'); input.focus(); return; }
-    if (val.indexOf(PROVIDERS[prov].prefix) !== 0) {
+    var allowed = PROVIDERS[prov].prefixes || [PROVIDERS[prov].prefix];
+    if (!allowed.some(function (p) { return val.indexOf(p) === 0; })) {
       toast(PROVIDERS[prov].name + ' 키는 ' + PROVIDERS[prov].prefix + '로 시작해요');
       input.focus();
       return;
