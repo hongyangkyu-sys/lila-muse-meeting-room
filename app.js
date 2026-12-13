@@ -37,6 +37,576 @@
   ];
 
   /* ─────────────────────────────────────────
+     1-C. 내 API 키(BYO) · AI별 엔진
+     키는 이 브라우저의 localStorage에만 두고,
+     발언을 만들 때만 브라우저에서 OpenAI·Google로 직접 요청한다.
+     서버도, 저장소도 키를 보지 않는다.
+     ───────────────────────────────────────── */
+  var BYO_KEY = 'lila-byo-keys-v1';
+  var BYO_MODEL_KEY = 'lila-byo-models-v1';
+  var BYO_ENGINE_KEY = 'lila-byo-engines-v1';
+
+  var PROVIDERS = {
+    openai: {
+      id: 'openai', name: 'OpenAI', model: 'gpt-4o-mini', prefix: 'sk-',
+      base: 'https://api.openai.com/v1',
+      models: ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'gpt-4.1']
+    },
+    gemini: {
+      id: 'gemini', name: 'Gemini', model: 'gemini-2.5-flash', prefix: 'AIza',
+      base: 'https://generativelanguage.googleapis.com/v1beta',
+      models: ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-pro']
+    }
+  };
+  var ENGINE_OPTIONS = [
+    { value: 'auto', label: '자동 (연결된 키)' },
+    { value: 'openai', label: 'OpenAI 실제 API' },
+    { value: 'gemini', label: 'Gemini 실제 API' },
+    { value: 'sim', label: '시뮬레이터' }
+  ];
+
+  function safeJSON(key, fallback) {
+    try {
+      var v = JSON.parse(localStorage.getItem(key) || 'null');
+      return (v === null || v === undefined) ? fallback : v;
+    } catch (e) { return fallback; }
+  }
+
+  function readByoKeys() {
+    var o = safeJSON(BYO_KEY, {});
+    return {
+      openai: (o && typeof o.openai === 'string') ? o.openai : '',
+      gemini: (o && typeof o.gemini === 'string') ? o.gemini : ''
+    };
+  }
+  function writeByoKeys(keys) {
+    try {
+      localStorage.setItem(BYO_KEY, JSON.stringify({
+        openai: keys.openai || '', gemini: keys.gemini || ''
+      }));
+    } catch (e) { toast('키를 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요'); }
+  }
+  function keyOf(prov) { return readByoKeys()[prov] || ''; }
+  function readByoModels() {
+    var o = safeJSON(BYO_MODEL_KEY, {});
+    return {
+      openai: (o && typeof o.openai === 'string' && o.openai.trim()) ? o.openai.trim() : PROVIDERS.openai.model,
+      gemini: (o && typeof o.gemini === 'string' && o.gemini.trim()) ? o.gemini.trim() : PROVIDERS.gemini.model
+    };
+  }
+  function writeByoModels(m) {
+    try {
+      localStorage.setItem(BYO_MODEL_KEY, JSON.stringify({
+        openai: (m.openai || PROVIDERS.openai.model).trim(),
+        gemini: (m.gemini || PROVIDERS.gemini.model).trim()
+      }));
+    } catch (e) {}
+  }
+  function readEnginePrefs() {
+    var o = safeJSON(BYO_ENGINE_KEY, {});
+    var out = {};
+    PEOPLE.forEach(function (p) {
+      out[p.id] = (o && ENGINE_OPTIONS.some(function (x) { return x.value === o[p.id]; })) ? o[p.id] : 'auto';
+    });
+    return out;
+  }
+  function writeEnginePrefs(o) {
+    try { localStorage.setItem(BYO_ENGINE_KEY, JSON.stringify(o)); } catch (e) {}
+  }
+
+  /* 자동은 연결된 키에 맞춰 고른다. 명시한 엔진의 키가 없으면 시뮬레이터. */
+  function engineResolve(pid) {
+    var keys = readByoKeys();
+    var pref = readEnginePrefs()[pid] || 'auto';
+    var hasO = !!keys.openai, hasG = !!keys.gemini;
+    if (pref === 'sim') return 'sim';
+    if (pref === 'openai') return hasO ? 'openai' : 'sim';
+    if (pref === 'gemini') return hasG ? 'gemini' : 'sim';
+    if (pid === 'gpt') return hasO ? 'openai' : (hasG ? 'gemini' : 'sim');
+    if (pid === 'gemini') return hasG ? 'gemini' : (hasO ? 'openai' : 'sim');
+    return hasG ? 'gemini' : (hasO ? 'openai' : 'sim');
+  }
+  function engineBadge(prov) {
+    if (prov === 'openai') return 'OpenAI';
+    if (prov === 'gemini') return 'Gemini';
+    return '시뮬레이터';
+  }
+  function realKeyCount() {
+    var k = readByoKeys();
+    return (k.openai ? 1 : 0) + (k.gemini ? 1 : 0);
+  }
+  function maskKey(k) {
+    if (!k) return '';
+    if (k.length <= 8) return '••••' + k.slice(-2);
+    return k.slice(0, 3) + '••••••••' + k.slice(-4);
+  }
+
+  function freshRunStats(topic, turns, members) {
+    var engines = {};
+    members.forEach(function (p) { engines[p.id] = engineResolve(p.id); });
+    return {
+      status: 'running', topic: topic, turns: turns, engines: engines,
+      calls: { openai: 0, gemini: 0, sim: 0 },
+      fails: [], dead: {}, lastProv: {}, calling: null,
+      lines: 0, startedAt: Date.now(), endedAt: 0
+    };
+  }
+
+  /* ── 실제 API 호출 ── */
+  function reasonOf(err) {
+    if (!err) return '알 수 없는 오류';
+    if (err.name === 'AbortError') return '취소됨';
+    if (err.message === 'NO_KEY') return '키 없음';
+    if (err.message === 'EMPTY') return '빈 응답';
+    if (err.status === 401 || err.status === 403) return '키 인증 실패 (' + err.status + ')';
+    if (err.status === 404) return '모델을 찾을 수 없음 (404)';
+    if (err.status === 429) return '할당량 초과 (429)';
+    if (err.status >= 500) return '서버 오류 (' + err.status + ')';
+    if (err.status) return 'HTTP ' + err.status;
+    return '네트워크·CORS 오류';
+  }
+  function detailOf(err) {
+    return (err && err.apiMessage) ? String(err.apiMessage).slice(0, 180) : '';
+  }
+
+  async function apiFetch(url, opts, timeoutMs) {
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, timeoutMs || 25000);
+    var outer = state.apiAbort;
+    var relay = function () { ctrl.abort(); };
+    if (outer && outer.signal) outer.signal.addEventListener('abort', relay);
+    try {
+      var init = {
+        method: opts.method || 'GET',
+        headers: opts.headers || {},
+        signal: ctrl.signal
+      };
+      if (opts.body) init.body = opts.body;
+      var res = await fetch(url, init);
+      var text = await res.text();
+      var data = null;
+      try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+      if (!res.ok) {
+        var msg = '';
+        if (data && data.error) msg = data.error.message || data.error.status || '';
+        var err = new Error(msg || ('HTTP ' + res.status));
+        err.status = res.status;
+        err.apiMessage = msg;
+        throw err;
+      }
+      return data;
+    } finally {
+      clearTimeout(timer);
+      if (outer && outer.signal) outer.signal.removeEventListener('abort', relay);
+    }
+  }
+
+  async function callOpenAI(system, user, opts) {
+    opts = opts || {};
+    var key = keyOf('openai');
+    if (!key) throw new Error('NO_KEY');
+    var models = readByoModels();
+    var body = {
+      model: opts.model || models.openai,
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: user }
+      ],
+      temperature: 0.85,
+      max_tokens: opts.maxTokens || 420
+    };
+    var data = await apiFetch(PROVIDERS.openai.base + '/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+      body: JSON.stringify(body)
+    }, opts.timeout || 25000);
+    var pick = data && data.choices && data.choices[0];
+    var txt = pick && pick.message && pick.message.content;
+    if (!txt || !String(txt).trim()) throw new Error('EMPTY');
+    return String(txt).trim();
+  }
+
+  async function callGemini(system, user, opts) {
+    opts = opts || {};
+    var key = keyOf('gemini');
+    if (!key) throw new Error('NO_KEY');
+    var models = readByoModels();
+    var model = opts.model || models.gemini;
+    var body = {
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: 'user', parts: [{ text: user }] }],
+      generationConfig: { temperature: 0.9, topP: 0.95, maxOutputTokens: opts.maxTokens || 800 }
+    };
+    var data = await apiFetch(PROVIDERS.gemini.base + '/models/' + encodeURIComponent(model) + ':generateContent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify(body)
+    }, opts.timeout || 25000);
+    var cand = data && data.candidates && data.candidates[0];
+    var parts = (cand && cand.content && cand.content.parts) || [];
+    var txt = parts.filter(function (p) { return p && !p.thought && p.text; })
+      .map(function (p) { return p.text; }).join('').trim();
+    if (!txt) throw new Error('EMPTY');
+    return txt;
+  }
+
+  function callEngine(prov, system, user, opts) {
+    if (prov === 'openai') return callOpenAI(system, user, opts);
+    if (prov === 'gemini') return callGemini(system, user, opts);
+    return Promise.reject(new Error('NO_KEY'));
+  }
+
+  /* ── 발언 하나 만들기: 실제 호출 → 실패하면 그 발언만 시뮬레이터 ── */
+  function simLine(line, stats, reason) {
+    stats.calls.sim += 1;
+    stats.lastProv[line.speaker] = 'sim';
+    if (reason) {
+      stats.fails.push({ who: line.name, turn: line.turn, prov: line.provider, reason: reason });
+    }
+    return { text: line.text, provider: 'sim', fallback: !!reason, reason: reason || '' };
+  }
+
+  async function produceLine(line, built, runId) {
+    var stats = state.runStats;
+    var prov = stats.engines[line.speaker] || 'sim';
+    line.provider = prov;
+    if (state.skip || prov === 'sim' || stats.dead[prov]) {
+      await wait(thinkTime(line.text));
+      return simLine(line, stats, '');
+    }
+
+    var persona = personById(line.speaker);
+    var system = persona.prompt.replace('{주제}', state.topic) +
+      '\n\n[지금 상황]\n- 이 회의는 실제 API로 진행되는 5인 토론이야. 사용자에게 말하는 게 아니라 다른 참가자와 토론하는 거야.\n' +
+      '- 전체 ' + built.lines.length + '턴 중 ' + line.turn + '번째, 단계: ' + line.label + '.\n' +
+      '- 발언문만 써. 이름표, 인사, 머리말, 지시문 설명은 쓰지 마. 3~5문장, 400자 이내.';
+    var prev = state.transcript.slice(-5).map(function (l) {
+      return l.name + ': ' + String(l.text).replace(/\s+/g, ' ').slice(0, 320);
+    }).join('\n');
+    var user = (prev ? '앞선 발언:\n' + prev + '\n\n' : '') +
+      '이번 순서: ' + persona.name + ' (' + persona.role + ')\n주제: ' + state.topic + '\n' +
+      '앞선 흐름에서 한 가지를 반박하거나 조건을 붙이고, 네 역할의 관점으로 다음 말을 이어 가.';
+
+    stats.calling = line.speaker;
+    renderVigilLive();
+    renderRunMode();
+    try {
+      var text = await callEngine(prov, system, user, { maxTokens: prov === 'openai' ? 450 : 900 });
+      if (!text || text.length < 8) throw new Error('EMPTY');
+      stats.calls[prov] += 1;
+      stats.lastProv[line.speaker] = prov;
+      return { text: text.slice(0, 1200), provider: prov };
+    } catch (err) {
+      var reason = reasonOf(err);
+      if (err && (err.status === 401 || err.status === 403 || err.status === 404 || err.status === 429)) {
+        stats.dead[prov] = true;
+      }
+      if (state.skip || state.runId !== runId) return simLine(line, stats, '');
+      if (!stats.fails.some(function (f) { return f.prov === prov && f.reason === reason; })) {
+        toast(line.name + ' 실제 호출 실패 · ' + reason + ' → 시뮬레이터로 이어갑니다');
+      }
+      return simLine(line, stats, reason);
+    } finally {
+      stats.calling = null;
+      renderVigilLive();
+      renderRunMode();
+    }
+  }
+
+  /* ── 실제 발언을 읽고 결론 두 줄만 받아 오기(실패하면 기존 결론 유지) ── */
+  async function synthesizeResult(result) {
+    var stats = state.runStats;
+    if (!stats) return null;
+    var prov = null;
+    var ids = result.participants || [];
+    for (var i = 0; i < ids.length; i++) {
+      var p = stats.engines[ids[i]];
+      if (p && p !== 'sim' && !stats.dead[p] && stats.calls[p] > 0) { prov = p; break; }
+    }
+    if (!prov) return null;
+    var lines = state.transcript.map(function (l) { return l.name + ': ' + l.text; }).join('\n\n').slice(-6000);
+    var system = '너는 5인 AI 회의의 서기야. 아래 발언록을 읽고 회의 결론만 두 줄로 정리해.\n' +
+      '형식:\n결론: (한 문장, 140자 이내)\n판단: (무엇을 확인하면 다음 단계로 갈지 한 문장, 140자 이내)\n' +
+      '군더더기, 인사, 번호, 따옴표 없이 두 줄만 써.';
+    var user = '주제: ' + result.topic + '\n\n' + lines;
+    try {
+      var text = await callEngine(prov, system, user, { maxTokens: prov === 'openai' ? 260 : 500, timeout: 22000 });
+      var v = text.match(/결론\s*[:：]\s*(.+)/);
+      var j = text.match(/판단\s*[:：]\s*(.+)/);
+      if (!v) return null;
+      stats.calls[prov] += 1;
+      return {
+        provider: prov,
+        verdict: v[1].trim().slice(0, 200),
+        judgment: j ? j[1].trim().slice(0, 220) : ''
+      };
+    } catch (e) { return null; }
+  }
+
+  /* ─── UI: 상단 배지·설정 모달 ─── */
+  function renderRunMode() {
+    if (!el.runMode) return;
+    var s = state.runStats;
+    if (!s) { el.runMode.hidden = true; return; }
+    var real = s.calls.openai + s.calls.gemini;
+    el.runMode.hidden = false;
+    el.runMode.className = 'run-mode' + (real ? ' run-mode--live' : '');
+    el.runMode.innerHTML = '<i aria-hidden="true"></i>' +
+      (real ? '실제 API · O' + s.calls.openai + ' / G' + s.calls.gemini : '시뮬레이터') +
+      (s.fails.length ? ' · 폴백 ' + s.fails.length : '');
+  }
+
+  function renderEngineStrip() {
+    if (!el.engineStrip) return;
+    var n = realKeyCount();
+    var chips = PEOPLE.map(function (p) {
+      var prov = engineResolve(p.id);
+      return '<span class="eng-chip eng-chip--' + prov + '"><b>' + esc(p.name) + '</b>' + engineBadge(prov) + '</span>';
+    }).join('');
+    el.engineStrip.innerHTML =
+      '<div class="engine-strip__head">' +
+        '<span class="engine-strip__label">발언 엔진</span>' +
+        '<button type="button" class="engine-strip__btn" id="engineStripBtn">' +
+          (n ? 'API 키 관리' : 'API 키 넣기') + '<span aria-hidden="true">→</span></button>' +
+      '</div>' +
+      '<div class="engine-strip__chips">' + chips + '</div>' +
+      '<p class="engine-strip__note">' +
+        (n
+          ? '연결된 키로 실제 발언합니다. 한 번의 호출이 실패하면 그 발언만 시뮬레이터로 채우고 계속 진행해요.'
+          : '키를 넣으면 실제 OpenAI·Gemini가 발언합니다. 지금은 내장 시뮬레이터로 회의합니다.') +
+      '</p>';
+    var btn = el.engineStrip.querySelector('#engineStripBtn');
+    if (btn) btn.addEventListener('click', openApiModal);
+  }
+
+  function renderApiStatus() {
+    var keys = readByoKeys();
+    var n = realKeyCount();
+    if (el.apiModePill) {
+      el.apiModePill.textContent = n ? '실제 API · 키 ' + n + '개' : '시뮬레이터';
+      el.apiModePill.className = 'mode-pill' + (n ? ' mode-pill--live' : '');
+    }
+    ['openai', 'gemini'].forEach(function (prov) {
+      var on = !!keys[prov];
+      var stateEl = el[prov + 'State'];
+      if (stateEl) {
+        stateEl.textContent = on ? '연결됨' : '미연결';
+        stateEl.className = 'api-state' + (on ? ' api-state--on' : '');
+      }
+      var input = el[prov + 'Key'];
+      if (input) {
+        input.value = '';
+        input.type = 'password';
+        input.placeholder = on ? maskKey(keys[prov]) + ' 저장됨 · 새 키를 넣으면 교체' : (PROVIDERS[prov].prefix + '…');
+      }
+      var eye = el[prov + 'Eye'];
+      if (eye) { eye.textContent = '보기'; eye.setAttribute('aria-pressed', 'false'); }
+      var del = el[prov + 'Delete'];
+      if (del) del.disabled = !on;
+      var test = el[prov + 'Test'];
+      if (test) test.disabled = !on;
+    });
+    renderEngineStrip();
+    renderMembers();
+  }
+
+  function renderApiEngines() {
+    if (!el.apiEngineRows) return;
+    var prefs = readEnginePrefs();
+    el.apiEngineRows.innerHTML = PEOPLE.map(function (p) {
+      var cur = prefs[p.id] || 'auto';
+      var opts = ENGINE_OPTIONS.map(function (o) {
+        return '<option value="' + o.value + '"' + (o.value === cur ? ' selected' : '') + '>' + esc(o.label) + '</option>';
+      }).join('');
+      return '<label class="api-eng-row">' +
+        '<span class="api-eng-row__who"><b>' + esc(p.name) + '</b><small>' + esc(p.tag) + '</small></span>' +
+        '<select data-eng="' + p.id + '" aria-label="' + esc(p.name) + ' 엔진">' + opts + '</select>' +
+        '<span class="api-eng-row__now eng--' + engineResolve(p.id) + '">' + engineBadge(engineResolve(p.id)) + '</span>' +
+      '</label>';
+    }).join('');
+  }
+
+  function openApiModal() {
+    renderApiStatus();
+    renderApiEngines();
+    openModal(el.apiModal);
+  }
+
+  function setTestOut(prov, text, tone) {
+    var out = el[prov + 'TestOut'];
+    if (!out) return;
+    out.hidden = false;
+    out.className = 'api-test' + (tone ? ' api-test--' + tone : '');
+    out.textContent = text;
+  }
+
+  async function testProvider(prov) {
+    var key = keyOf(prov);
+    if (!key) { setTestOut(prov, '먼저 키를 저장해 주세요.', 'fail'); return; }
+    var btn = el[prov + 'Test'];
+    if (btn) { btn.disabled = true; btn.textContent = '확인 중…'; }
+    setTestOut(prov, '연결을 확인하는 중…', 'busy');
+    var models = readByoModels();
+    try {
+      if (prov === 'openai') {
+        var data = await apiFetch(PROVIDERS.openai.base + '/models', {
+          headers: { Authorization: 'Bearer ' + key }
+        }, 20000);
+        var ids = ((data && data.data) || []).map(function (m) { return m.id; });
+        var want = models.openai;
+        setTestOut(prov, '연결 성공 · 모델 ' + ids.length + '개 확인' +
+          (ids.indexOf(want) !== -1 ? ' · ' + want + ' 사용 가능' : ' · ' + want + '이(가) 목록에 없어요. 모델을 바꿔 주세요.'),
+          ids.indexOf(want) !== -1 ? 'ok' : 'warn');
+      } else {
+        var gdata = await apiFetch(PROVIDERS.gemini.base + '/models?pageSize=200', {
+          headers: { 'x-goog-api-key': key }
+        }, 20000);
+        var names = ((gdata && gdata.models) || []).filter(function (m) {
+          return (m.supportedGenerationMethods || []).indexOf('generateContent') !== -1;
+        }).map(function (m) { return String(m.name || '').replace('models/', ''); });
+        var gwant = models.gemini;
+        var has = names.indexOf(gwant) !== -1;
+        setTestOut(prov, '연결 성공 · generateContent 모델 ' + names.length + '개' +
+          (has ? ' · ' + gwant + ' 사용 가능' : ' · ' + gwant + '이(가) 없어요. 예: ' + names.slice(0, 3).join(', ')),
+          has ? 'ok' : 'warn');
+      }
+    } catch (err) {
+      setTestOut(prov, '연결 실패 · ' + reasonOf(err) + (detailOf(err) ? ' — ' + detailOf(err) : ''), 'fail');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '연결 테스트'; }
+    }
+  }
+
+  function saveProvider(prov) {
+    var input = el[prov + 'Key'];
+    if (!input) return;
+    var val = String(input.value || '').trim();
+    if (!val) { toast('키를 입력해 주세요'); input.focus(); return; }
+    if (val.length < 20) { toast('키가 너무 짧아요. 다시 확인해 주세요'); input.focus(); return; }
+    if (val.indexOf(PROVIDERS[prov].prefix) !== 0) {
+      toast(PROVIDERS[prov].name + ' 키는 ' + PROVIDERS[prov].prefix + '로 시작해요');
+      input.focus();
+      return;
+    }
+    var keys = readByoKeys();
+    keys[prov] = val;
+    writeByoKeys(keys);
+    writeByoModels({
+      openai: el.openaiModel ? el.openaiModel.value : '',
+      gemini: el.geminiModel ? el.geminiModel.value : ''
+    });
+    input.value = '';
+    setTestOut(prov, '저장했어요. ‘연결 테스트’로 확인해 보세요.', 'ok');
+    renderApiStatus();
+    renderApiEngines();
+    toast(PROVIDERS[prov].name + ' 키를 이 브라우저에만 저장했어요');
+  }
+
+  function deleteProvider(prov) {
+    var keys = readByoKeys();
+    if (!keys[prov]) return;
+    if (!window.confirm(PROVIDERS[prov].name + ' 키를 이 브라우저에서 지울까요?')) return;
+    keys[prov] = '';
+    writeByoKeys(keys);
+    if (el[prov + 'TestOut']) el[prov + 'TestOut'].hidden = true;
+    renderApiStatus();
+    renderApiEngines();
+    toast(PROVIDERS[prov].name + ' 키를 지웠어요');
+  }
+
+  function toggleKeyView(prov) {
+    var input = el[prov + 'Key'];
+    var eye = el[prov + 'Eye'];
+    if (!input) return;
+    var saved = keyOf(prov);
+    if (input.type === 'password') {
+      if (!input.value && saved) input.value = saved;
+      if (!input.value) { toast('저장된 키가 없어요'); return; }
+      input.type = 'text';
+      if (eye) { eye.textContent = '숨기기'; eye.setAttribute('aria-pressed', 'true'); }
+    } else {
+      input.type = 'password';
+      if (input.value === saved) input.value = '';
+      if (eye) { eye.textContent = '보기'; eye.setAttribute('aria-pressed', 'false'); }
+    }
+  }
+
+  function initApi() {
+    el.apiModal = $('#apiModal');
+    el.apiBtn = $('#apiBtn');
+    el.apiModePill = $('#apiModePill');
+    el.apiEngineRows = $('#apiEngineRows');
+    el.openaiKey = $('#openaiKey');
+    el.geminiKey = $('#geminiKey');
+    el.openaiEye = $('#openaiEye');
+    el.geminiEye = $('#geminiEye');
+    el.openaiState = $('#openaiState');
+    el.geminiState = $('#geminiState');
+    el.openaiTestOut = $('#openaiTestOut');
+    el.geminiTestOut = $('#geminiTestOut');
+    el.openaiTest = $('#openaiTest');
+    el.geminiTest = $('#geminiTest');
+    el.openaiDelete = $('#openaiDelete');
+    el.geminiDelete = $('#geminiDelete');
+    el.openaiModel = $('#openaiModel');
+    el.geminiModel = $('#geminiModel');
+
+    var models = readByoModels();
+    if (el.openaiModel) el.openaiModel.value = models.openai;
+    if (el.geminiModel) el.geminiModel.value = models.gemini;
+
+    if (el.apiBtn) el.apiBtn.addEventListener('click', openApiModal);
+    if (el.apiModal) {
+      el.apiModal.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('[data-close]')) {
+          setTimeout(function () { renderApiStatus(); }, 60);
+        }
+      });
+    }
+    ['openai', 'gemini'].forEach(function (prov) {
+      var save = $('#save-' + prov);
+      var del = el[prov + 'Delete'];
+      var test = el[prov + 'Test'];
+      if (save) save.addEventListener('click', function () { saveProvider(prov); });
+      if (del) del.addEventListener('click', function () { deleteProvider(prov); });
+      if (test) test.addEventListener('click', function () { testProvider(prov); });
+      var eye = el[prov + 'Eye'];
+      if (eye) eye.addEventListener('click', function () { toggleKeyView(prov); });
+      var input = el[prov + 'Key'];
+      if (input) input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); saveProvider(prov); }
+      });
+    });
+    if (el.openaiModel) el.openaiModel.addEventListener('change', function () {
+      writeByoModels({ openai: el.openaiModel.value, gemini: el.geminiModel.value });
+    });
+    if (el.geminiModel) el.geminiModel.addEventListener('change', function () {
+      writeByoModels({ openai: el.openaiModel.value, gemini: el.geminiModel.value });
+    });
+    if (el.apiEngineRows) el.apiEngineRows.addEventListener('change', function (e) {
+      var sel = e.target.closest('[data-eng]');
+      if (!sel) return;
+      var prefs = readEnginePrefs();
+      prefs[sel.getAttribute('data-eng')] = sel.value;
+      writeEnginePrefs(prefs);
+      renderApiEngines();
+      renderApiStatus();
+    });
+    var clearAll = $('#apiClearAll');
+    if (clearAll) clearAll.addEventListener('click', function () {
+      if (!realKeyCount()) { toast('저장된 키가 없어요'); return; }
+      if (!window.confirm('이 브라우저에 저장된 OpenAI·Gemini 키를 모두 지울까요?')) return;
+      writeByoKeys({ openai: '', gemini: '' });
+      renderApiStatus();
+      renderApiEngines();
+      toast('저장된 키를 모두 지웠어요');
+    });
+
+    renderApiStatus();
+    renderApiEngines();
+  }
+
+  /* ─────────────────────────────────────────
      1-B. 미니 캐릭터 (인라인 SVG)
      자리·말풍선·목록 어디서나 같은 그림을 쓴다. 64×64 한 칸 안에
      굵은 선과 큰 눈으로 그려서, 자리 위 30px이든 목록 속 25px이든
@@ -1021,6 +1591,14 @@
     out.push('- 일시: ' + dateLabel(d));
     out.push('- 참석: ' + members.map(function (p) { return p.name + ' (' + p.en + ' · ' + p.role + ')'; }).join(' / '));
     out.push('- 진행: ' + r.turns + '턴 · 소요 ' + elapsedLabel(r.elapsedMs));
+    if (entry.stats) {
+      var st = entry.stats;
+      out.push('- 엔진: ' + members.map(function (p) {
+        return p.name + ' ' + engineBadge((st.engines && st.engines[p.id]) || 'sim');
+      }).join(' / '));
+      out.push('- 호출: 실제 ' + ((st.openai || 0) + (st.gemini || 0)) + '건 (OpenAI ' + (st.openai || 0) +
+        ' · Gemini ' + (st.gemini || 0) + ') · 시뮬레이터 ' + (st.sim || 0) + '건 · 폴백 ' + (st.fallback || 0) + '건');
+    }
     out.push('- 주최: KYU');
     out.push('');
     out.push('## 🎉 결론');
@@ -1058,7 +1636,7 @@
     var lines = entry.transcript || [];
     for (var p = 0; p < lines.length; p++) {
       var ln = lines[p];
-      out.push('### ' + ln.turn + '턴 · ' + ln.label + ' — ' + ln.name);
+      out.push('### ' + ln.turn + '턴 · ' + ln.label + ' — ' + ln.name + ' · ' + engineBadge(ln.provider || 'sim'));
       out.push('');
       out.push(ln.text);
       out.push('');
@@ -1094,7 +1672,9 @@
     spoken: {},
     result: null,
     startedAt: 0,
-    entryId: null
+    entryId: null,
+    apiAbort: null,
+    runStats: null
   };
 
   var el = {};
@@ -1250,6 +1830,9 @@
           '<span class="bubble__name">' + esc(line.name) + '</span>' +
           '<span class="bubble__role">' + esc(line.role || '') + '</span>' +
           '<span class="bubble__tag">' + line.turn + '턴 · ' + esc(line.label) + '</span>' +
+          '<span class="bubble__engine eng--' + (line.provider || 'sim') + '"' +
+            (line.reason ? ' title="' + esc(line.reason) + ' → 시뮬레이터로 대체"' : '') + '>' +
+            engineBadge(line.provider || 'sim') + (line.fallback ? ' · 폴백' : '') + '</span>' +
           '<span class="bubble__time">' + clock(Date.now() - state.startedAt) + '</span>' +
         '</div>' +
         '<div class="bubble__body">' + paras + '</div>' +
@@ -1291,6 +1874,7 @@
     el.skipBtn.textContent = '마무리 중…';
     state.timers.forEach(function (t) { clearTimeout(t.id); t.resolve(); });
     state.timers = [];
+    if (state.apiAbort) { try { state.apiAbort.abort(); } catch (e) {} }
   }
 
   function thinkTime(text) {
@@ -1547,7 +2131,7 @@
       btn.classList.toggle('is-on', on);
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
-    if (state.view === 'vigil') { vigilBoard = readVigil(); renderVigil(); }
+    if (state.view === 'vigil') { vigilBoard = readVigil(); renderVigil(); renderVigilLive(); }
     if (state.view === 'archive') { archiveOps = readArchive(); renderArchive(); }
     savePrefs();
   }
@@ -1590,9 +2174,19 @@
 
     var built = buildScript(topic, turns, memberIds);
     state.members = built.members.map(function (p) { return p.id; });
+    state.runStats = freshRunStats(topic, turns, built.members);
+    state.apiAbort = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     markParticipants(state.members);
     officeBegin(topic, turns);
+    var realN = built.members.filter(function (p) { return state.runStats.engines[p.id] !== 'sim'; }).length;
     addSystem('회의 개시 · ' + turns + '턴 · 참석 ' + built.members.length + '명 · 안건 「' + topic + '」');
+    addSystem('엔진 · ' + (realN
+      ? '실제 API ' + realN + '명 (' + built.members.map(function (p) {
+          return p.name + ' ' + engineBadge(state.runStats.engines[p.id]);
+        }).join(' · ') + ')'
+      : '전원 시뮬레이터 (API 키 없음)'));
+    renderVigilLive();
+    renderRunMode();
 
     for (var i = 0; i < built.lines.length; i++) {
       var line = built.lines[i];
@@ -1600,12 +2194,19 @@
       setSpeaking(line.speaker);
       seatTyping(line.speaker);
       var bubble = addTyping(line.speaker);
-      await wait(thinkTime(line.text));
+      var out = await produceLine(line, built, runId);
       if (state.runId !== runId) return;
       bubble.remove();
+      line.text = out.text;
+      line.provider = out.provider;
+      line.fallback = out.fallback;
+      line.reason = out.reason;
       addMessage(line);
       state.transcript.push(line);
+      state.runStats.lines += 1;
       seatSay(line);
+      renderVigilLive();
+      renderRunMode();
       /* 발언 직후 말풍선을 잠깐 보여 주고 다음 사람으로 넘어간다 */
       await wait(state.pace === 'fast' ? 420 : 780);
       if (state.runId !== runId) return;
@@ -1617,6 +2218,22 @@
     addSystem('⏱ ' + elapsedLabel(elapsed) + ' · ' + built.members.length + '인 합의 도출');
 
     state.result = buildResult(topic, turns, built.domain, elapsed, new Date(), built.members);
+
+    /* 실제 발언이 있었으면 그 발언록으로 결론 두 줄을 다시 받아 온다 */
+    if (!state.skip) {
+      var synth = await synthesizeResult(state.result);
+      if (synth) {
+        state.result.verdict = synth.verdict;
+        if (synth.judgment) state.result.verdictSub = synth.judgment;
+        state.result.summaryProvider = synth.provider;
+        addSystem('결론 요약 · ' + engineBadge(synth.provider) + ' 실제 호출');
+      }
+    }
+    state.runStats.status = 'done';
+    state.runStats.endedAt = Date.now();
+    renderVigilLive();
+    renderRunMode();
+
     state.entryId = String(Date.now());
     var entry = {
       id: state.entryId,
@@ -1624,12 +2241,14 @@
       turns: turns,
       when: state.result.when,
       result: state.result,
-      transcript: state.transcript
+      transcript: state.transcript,
+      stats: runStatsSnapshot()
     };
     var list = readHistory();
     list.unshift(entry);
     writeHistory(list);
     renderHistoryCount();
+    archiveMeeting(entry);
 
     state.running = false;
     state.finished = true;
@@ -1869,10 +2488,12 @@
   function renderMembers() {
     el.membersEl.innerHTML = PEOPLE.map(function (p) {
       var on = state.members.indexOf(p.id) !== -1;
+      var eng = engineResolve(p.id);
       return '<button type="button" class="member' + (on ? ' is-on' : '') + '" data-member="' + p.id + '" aria-pressed="' + on + '" ' +
-        'title="' + esc(p.short) + '">' +
+        'title="' + esc(p.short) + ' · ' + engineBadge(eng) + '">' +
         '<span class="avatar avatar--' + p.id + ' avatar--xs" aria-hidden="true">' + charSVG(p.id) + '</span>' +
         '<span class="member__meta"><strong>' + esc(p.name) + '</strong><small>' + esc(p.tag) + '</small></span>' +
+        '<span class="member__eng eng--' + eng + '">' + engineBadge(eng) + '</span>' +
         '<span class="member__check" aria-hidden="true">✓</span>' +
       '</button>';
     }).join('');
@@ -2139,6 +2760,7 @@
     var out = {
       id: base.id, pid: base.pid, name: base.name, unit: base.unit,
       status: base.status, task: base.task,
+      sample: !(saved && saved.sample === false),
       bars: base.bars.map(function (b) { return { label: b.label, pct: b.pct, cap: b.cap }; })
     };
     if (!saved || typeof saved !== 'object') return out;
@@ -2170,7 +2792,7 @@
 
   function slimVigil(x) {
     return {
-      status: x.status, task: x.task,
+      status: x.status, task: x.task, sample: x.sample === false ? false : true,
       bars: x.bars.map(function (b) { return { pct: b.pct, cap: b.cap }; })
     };
   }
@@ -2202,7 +2824,8 @@
     el.vigilMetaTask.textContent = m.task;
     el.vigilMetaPill.className = 'hud-pill' + (st.tone !== 'cyan' ? ' hud-pill--' + st.tone : '');
     el.vigilMetaPill.innerHTML = '<i aria-hidden="true"></i>' + st.label;
-    el.vigilMetaBars.innerHTML = m.bars.map(hudBar).join('');
+    el.vigilMetaBars.innerHTML = (m.sample ? '<span class="sample-pill" title="연습용 예시 수치입니다. 편집하면 내 값으로 바뀝니다">샘플</span>' : '') +
+      m.bars.map(hudBar).join('');
   }
 
   function vigilCard(u) {
@@ -2212,7 +2835,9 @@
         '<span class="unit-card__id">' + esc(u.id) + '</span>' +
         hudPill(VIGIL_STATUS, u.status) +
       '</div>' +
-      '<h3 class="unit-card__name">' + esc(u.name) + '<small>' + esc(u.unit) + '</small></h3>' +
+      '<h3 class="unit-card__name">' + esc(u.name) +
+        (u.sample ? '<span class="sample-pill" title="연습용 예시 수치입니다. 편집하면 내 값으로 바뀝니다">샘플</span>' : '') +
+        '<small>' + esc(u.unit) + '</small></h3>' +
       '<p class="unit-card__task">' + esc(u.task) + '</p>' +
       '<div class="unit-card__bars">' + u.bars.map(hudBar).join('') + '</div>' +
       '<button type="button" class="hud-btn hud-btn--ghost unit-card__edit" data-vedit="' + esc(u.id) + '">편집</button>' +
@@ -2279,6 +2904,7 @@
     t.bars[1].pct = isPct(el.vigilPct2.value);
     t.bars[0].cap = el.vigilCap1.value.trim().slice(0, 60);
     t.bars[1].cap = el.vigilCap2.value.trim().slice(0, 60);
+    t.sample = false;
     saveVigil();
     renderVigil();
     closeModal(el.vigilModal);
@@ -2348,6 +2974,8 @@
       workers: Array.isArray(r.workers) ? r.workers.filter(function (w) { return ARCHIVE_WORKERS.indexOf(w) !== -1; }) : [],
       summary: String(r.summary || '').slice(0, 300),
       details: Array.isArray(r.details) ? r.details.filter(Boolean).map(String).slice(0, 12) : [],
+      source: r.source === 'meeting' ? 'meeting' : '',
+      meetingId: r.meetingId ? String(r.meetingId) : '',
       seed: !!r.seed
     };
   }
@@ -2390,6 +3018,7 @@
     return '<article class="op-card" data-op="' + esc(o.id) + '" data-status="' + o.status + '">' +
       '<div class="op-card__head">' +
         '<span class="op-card__id">' + esc(o.id) + '</span>' +
+        (o.source === 'meeting' ? '<span class="op-card__tag">회의록</span>' : '') +
         '<time class="op-card__date" datetime="' + esc(o.date) + '">' + esc(o.date) + '</time>' +
         hudPill(ARCHIVE_STATUS, o.status) +
       '</div>' +
@@ -2404,8 +3033,9 @@
           ? '<p class="op-card__stamp">SEALED · 기본 기록</p>'
           : '<div class="op-card__controls">' +
               '<label>상태 <select data-opstatus="' + esc(o.id) + '">' + statusOptions(o.status) + '</select></label>' +
+              (o.meetingId ? '<button type="button" class="hud-btn hud-btn--ghost" data-opmeeting="' + esc(o.meetingId) + '">회의록 열기</button>' : '') +
               '<button type="button" class="hud-btn hud-btn--danger" data-opdel="' + esc(o.id) + '">기록 삭제</button>' +
-              '<span class="op-card__stamp">USER · 이 브라우저에만</span>' +
+              '<span class="op-card__stamp">' + (o.source === 'meeting' ? 'MEETING · 이 브라우저에만' : 'USER · 이 브라우저에만') + '</span>' +
             '</div>') +
       '</div>' +
       '</article>';
@@ -2520,8 +3150,124 @@
     toast('기록을 지웠어요');
   }
 
+  function runStatsSnapshot() {
+    var s = state.runStats;
+    if (!s) return null;
+    var reasons = [];
+    s.fails.forEach(function (f) {
+      if (reasons.indexOf(f.reason) === -1) reasons.push(f.reason);
+    });
+    return {
+      engines: s.engines,
+      openai: s.calls.openai,
+      gemini: s.calls.gemini,
+      sim: s.calls.sim,
+      fallback: s.fails.length,
+      fallbackReasons: reasons.slice(0, 4),
+      durationMs: (s.endedAt || Date.now()) - s.startedAt
+    };
+  }
+
+  /* 회의가 끝나면 ARCHIVE에 회의록 기록을 한 줄 남긴다 */
+  function archiveMeeting(entry) {
+    if (!entry || !entry.result) return null;
+    var st = entry.stats || { engines: {}, openai: 0, gemini: 0, sim: 0, fallback: 0, fallbackReasons: [] };
+    var ids = entry.result.participants || [];
+    var workers = ids.map(function (pid) {
+      return pid === 'gpt' ? '챗GPT·코덱스' : personById(pid).name;
+    }).filter(function (w) { return ARCHIVE_WORKERS.indexOf(w) !== -1; });
+    if (!workers.length) workers = ['릴라'];
+    var engLine = ids.map(function (pid) {
+      return personById(pid).name + ' ' + engineBadge((st.engines && st.engines[pid]) || 'sim');
+    }).join(' · ');
+    var details = [
+      '참석 ' + ids.length + '명 · ' + entry.turns + '턴 · 소요 ' + elapsedLabel(st.durationMs || 0),
+      '엔진 — ' + engLine,
+      '실제 API 호출 ' + ((st.openai || 0) + (st.gemini || 0)) + '건 (OpenAI ' + (st.openai || 0) +
+        ' · Gemini ' + (st.gemini || 0) + ') · 시뮬레이터 ' + (st.sim || 0) + '건' +
+        (st.fallback ? ' · 폴백 ' + st.fallback + '건' : ''),
+      '핵심 결론 — ' + entry.result.verdict
+    ];
+    if (st.fallbackReasons && st.fallbackReasons.length) {
+      details.push('폴백 사유 — ' + st.fallbackReasons.join(', '));
+    }
+    var rec = {
+      id: nextOpId(todayISO()),
+      date: todayISO(),
+      status: 'done',
+      source: 'meeting',
+      meetingId: entry.id,
+      title: String(entry.topic || '').slice(0, 80),
+      workers: workers,
+      summary: String(entry.result.verdictSub || entry.result.verdict || '').slice(0, 300),
+      details: details.slice(0, 12),
+      seed: false
+    };
+    var saved = readSavedOps();
+    saved.push(rec);
+    writeSavedOps(saved);
+    archiveOps = readArchive();
+    renderArchive();
+    return rec;
+  }
+
+  function renderVigilLive() {
+    var box = el.vigilLive;
+    if (!box) return;
+    var s = state.runStats;
+    if (!s) {
+      box.className = 'vigil__live is-idle';
+      box.innerHTML = '<div class="live__head"><span class="live__eyebrow">LIVE SESSION</span>' +
+        '<span class="hud-pill hud-pill--muted">대기</span></div>' +
+        '<p class="live__empty">아직 이 브라우저에서 회의를 돌리지 않았어요. 아래 유닛 보드는 <b>샘플</b> 수치이고, ' +
+        '회의를 시작하면 이 자리에 실제 API 호출 수와 폴백이 실시간으로 표시됩니다.</p>';
+      return;
+    }
+    var running = s.status === 'running';
+    var real = s.calls.openai + s.calls.gemini;
+    var pct = s.turns ? Math.min(100, Math.round((s.lines / s.turns) * 100)) : 0;
+    var rows = PEOPLE.filter(function (p) { return s.engines[p.id]; }).map(function (p) {
+      var prov = s.engines[p.id];
+      var calling = s.calling === p.id;
+      var last = s.lastProv[p.id];
+      var dot = calling ? 'live' : (last ? 'done' : 'wait');
+      var txt = calling ? '응답 기다리는 중…' : (last ? '발언 완료' : (running ? '순서 대기' : '발언 없음'));
+      return '<li class="live__row live__row--' + dot + '">' +
+        '<span class="live__dot" aria-hidden="true"></span>' +
+        '<span class="live__who"><b>' + esc(p.name) + '</b><small>' + esc(p.tag) + '</small></span>' +
+        '<span class="live__eng eng--' + (prov) + '">' + engineBadge(prov) + '</span>' +
+        '<span class="live__state">' + txt + '</span>' +
+      '</li>';
+    }).join('');
+    var reasons = [];
+    s.fails.forEach(function (f) {
+      var label = f.turn + '턴 ' + f.who + ' · ' + f.reason;
+      if (reasons.indexOf(label) === -1) reasons.push(label);
+    });
+    box.className = 'vigil__live' + (running ? ' is-running' : ' is-done');
+    box.innerHTML =
+      '<div class="live__head">' +
+        '<span class="live__eyebrow">LIVE SESSION</span>' +
+        (running ? '<span class="hud-pill">진행 중</span>' : '<span class="hud-pill hud-pill--mint">완료</span>') +
+        '<span class="live__sub">이 브라우저의 실제 실행 기록</span>' +
+      '</div>' +
+      '<p class="live__topic">「' + esc(s.topic) + '」 · ' + s.turns + '턴 · ' + s.lines + '/' + s.turns + ' 발언</p>' +
+      '<div class="live__bar" role="img" aria-label="진행 ' + pct + '%"><span style="width:' + pct + '%"></span></div>' +
+      '<ul class="live__counts">' +
+        '<li' + (s.calls.openai ? '' : ' class="is-zero"') + '><b>' + s.calls.openai + '</b><span>OpenAI 호출</span></li>' +
+        '<li' + (s.calls.gemini ? '' : ' class="is-zero"') + '><b>' + s.calls.gemini + '</b><span>Gemini 호출</span></li>' +
+        '<li' + (s.calls.sim ? '' : ' class="is-zero"') + '><b>' + s.calls.sim + '</b><span>시뮬레이터</span></li>' +
+        '<li class="live__counts-fail' + (s.fails.length ? ' is-warn' : '') + '"><b>' + s.fails.length + '</b><span>폴백</span></li>' +
+      '</ul>' +
+      '<ul class="live__rows">' + rows + '</ul>' +
+      (reasons.length
+        ? '<p class="live__fail">폴백 사유 — ' + esc(reasons.slice(0, 4).join(' / ')) + '</p>'
+        : '<p class="live__fail is-ok">' + (real ? '실제 호출 ' + real + '건 · 폴백 없음' : '전원 시뮬레이터로 실행됨 (API 키 없음)') + '</p>');
+  }
+
   function initVigil() {
     el.vigil = $('#vigil');
+    el.vigilLive = $('#vigilLive');
     el.vigilStats = $('#vigilStats');
     el.vigilMetaPill = $('#vigilMetaPill');
     el.vigilMetaTask = $('#vigilMetaTask');
@@ -2549,6 +3295,7 @@
 
     vigilBoard = readVigil();
     renderVigil();
+    renderVigilLive();
     updateCmdPreview();
 
     el.vigilFilters.addEventListener('click', function (e) {
@@ -2622,6 +3369,8 @@
       }
       var del = e.target.closest('[data-opdel]');
       if (del) deleteOp(del.getAttribute('data-opdel'));
+      var meet = e.target.closest('[data-opmeeting]');
+      if (meet) loadHistoryEntry(meet.getAttribute('data-opmeeting'));
     });
     el.archiveList.addEventListener('change', function (e) {
       var sel = e.target.closest('[data-opstatus]');
@@ -2676,7 +3425,10 @@
     el.officeLegend = $('#officeLegend');
     el.motionBtn = $('#motionBtn');
     el.motionLabel = $('#motionLabel');
+    el.engineStrip = $('#engineStrip');
+    el.runMode = $('#runMode');
 
+    initApi();
     initVigil();
     initArchive();
 

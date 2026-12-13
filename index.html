@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="assets/icon.svg">
 <link rel="manifest" href="manifest.webmanifest">
 <!-- 파일을 고치면 아래 ?v= 값을 올려 주세요. 캐시된 예전 파일 대신 새 파일을 받아 옵니다 -->
-<link rel="stylesheet" href="style.css?v=26">
+<link rel="stylesheet" href="style.css?v=27">
 </head>
 <body>
 
@@ -39,6 +39,10 @@
       </span>
     </div>
     <nav class="topbar__nav">
+      <button type="button" class="ghost-btn api-btn" id="apiBtn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 14.5 14.5 9.5"/><path d="M7.6 16.4 5.5 18.5a2.7 2.7 0 0 1-3.8-3.8l2.6-2.6a2.7 2.7 0 0 1 3.8 0"/><path d="M16.4 7.6l2.1-2.1a2.7 2.7 0 0 1 3.8 3.8l-2.6 2.6a2.7 2.7 0 0 1-3.8 0"/></svg>
+        <span class="api-btn__label">API 연결</span> <span class="mode-pill" id="apiModePill">시뮬레이터</span>
+      </button>
       <button type="button" class="ghost-btn" id="historyBtn">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5l3 2"/><circle cx="12" cy="12" r="8.2"/></svg>
         지난 회의 <span class="count-pill" id="historyCount" hidden>0</span>
@@ -149,6 +153,8 @@
       <p class="vigil__coretag"><span>ACTIVE</span><b>CORE-00</b></p>
     </header>
 
+    <div class="vigil__live is-idle" id="vigilLive" aria-label="이번 세션 실행 기록"></div>
+
     <div class="vigil__meta" id="vigilMeta">
       <div class="vigil__meta-head">
         <span class="vigil__meta-orb" aria-hidden="true"></span>
@@ -175,7 +181,7 @@
     <div class="hud-chips" id="vigilFilters" role="group" aria-label="유닛 상태 필터"></div>
     <div class="hud-cards" id="vigilCards"></div>
     <p class="hud-empty" id="vigilEmpty" hidden>이 상태에 걸린 유닛이 없어요.</p>
-    <p class="hud__foot">상태·진행률·메모는 이 브라우저에만 저장됩니다 · 카드의 <b>편집</b>에서 언제든 바꿀 수 있어요</p>
+    <p class="hud__foot">LIVE SESSION은 이 브라우저의 실제 실행 기록이고, 아래 유닛 보드의 <b>샘플</b> 수치는 연습용 예시입니다 · 편집하면 내 값으로 바뀝니다</p>
   </section>
 
   <!-- ── ARCHIVE 기록실 ── -->
@@ -202,7 +208,7 @@
 
     <div class="archive__list" id="archiveList"></div>
     <p class="hud-empty" id="archiveEmpty" hidden>조건에 맞는 기록이 없어요. 검색어나 필터를 풀어 보세요.</p>
-    <p class="hud__foot">기록은 이 브라우저에만 저장됩니다 · 새 작업은 <b>+ 기록 추가</b>로 남겨 두세요</p>
+    <p class="hud__foot">회의를 마치면 그 회의록이 <b>회의록</b> 기록으로 자동 보관됩니다 · 이 브라우저에만 저장</p>
   </section>
 
   <!-- ── 회의 설정 ── -->
@@ -230,6 +236,8 @@
     </form>
 
     <div class="chips" id="chips" role="group" aria-label="빠른 주제 추천"></div>
+
+    <div class="engine-strip" id="engineStrip" aria-live="polite"></div>
 
     <fieldset class="members-field">
       <legend>참여 AI <span class="legend-note">끄면 그 자리는 비고, 남은 사람이 더 자주 발언합니다 · 최소 2명</span></legend>
@@ -261,6 +269,7 @@
     <div class="room__head">
       <div class="people" id="people"></div>
       <button type="button" class="skip-btn" id="skipBtn" hidden>건너뛰기</button>
+      <span class="run-mode" id="runMode" hidden></span>
       <div class="meter" id="meter">
         <div class="meter__top">
           <span id="meterLabel">대기 중</span>
@@ -294,7 +303,7 @@
   </section>
 
   <p class="disclaimer">
-    이 회의는 내장 시나리오 엔진으로 만들어집니다. 숫자와 기간은 <b>계획용 추정치</b>이니, 실제로 결정하기 전에 한 번 더 확인하세요.
+    <b>API 키를 넣으면</b> 릴라·뮤즈·루나·챗GPT·제미나이가 실제 OpenAI·Gemini 모델로 발언하고, 키가 없거나 호출이 실패하면 내장 시뮬레이터로 이어집니다. 어느 쪽이든 숫자와 기간은 <b>계획용 추정치</b>이니, 실제로 결정하기 전에 한 번 더 확인하세요.
   </p>
 </main>
 
@@ -502,6 +511,94 @@
   </div>
 </div>
 
+<!-- ── API 연결 설정 모달 ── -->
+<div class="modal" id="apiModal" hidden>
+  <div class="modal__scrim" data-close></div>
+  <div class="modal__panel modal__panel--api" role="dialog" aria-modal="true" aria-labelledby="apiTitle">
+    <div class="modal__scroll">
+      <div class="modal__head">
+        <div>
+          <span class="eyebrow">BRING YOUR OWN KEY</span>
+          <h2 class="modal__title" id="apiTitle">내 API 키로 실제 AI와 회의하기</h2>
+          <p class="modal__sub">키를 넣으면 챗GPT·제미나이가 실제 모델로 발언합니다. 키가 없거나 호출이 실패하면 그 발언만 내장 시뮬레이터로 이어져 회의가 밀리지 않습니다.</p>
+        </div>
+        <button type="button" class="icon-btn" data-close aria-label="닫기">✕</button>
+      </div>
+
+      <p class="api-note api-note--warn">
+        <b>키는 이 브라우저의 localStorage에만</b> 저장되고 이 사이트의 서버나 GitHub에는 전혀 전송되지 않습니다. 발언을 만들 때만 브라우저가 OpenAI·Google API로 직접 요청합니다. <b>공용 PC에서는 쓰지 마세요</b> — 브라우저 데이터를 지우면 키도 함께 지워집니다.
+      </p>
+
+      <section class="api-prov" data-provider="openai">
+        <header class="api-prov__head">
+          <span class="api-prov__logo api-prov__logo--openai" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 3.6v16.8M3.6 12h16.8M6.1 6.1l11.8 11.8M17.9 6.1 6.1 17.9" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".7"/></svg></span>
+          <span class="api-prov__title"><strong>OpenAI API 키</strong><small>sk-… · 챗GPT 역할이 실제 호출</small></span>
+          <span class="api-state" id="openaiState">미연결</span>
+        </header>
+        <div class="api-field">
+          <label class="sr-only" for="openaiKey">OpenAI API 키</label>
+          <input id="openaiKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-…">
+          <button type="button" class="api-eye" id="openaiEye" aria-pressed="false">보기</button>
+        </div>
+        <div class="api-actions">
+          <button type="button" class="primary-btn primary-btn--sm" id="save-openai">저장</button>
+          <button type="button" class="ghost-btn" id="openaiTest" disabled>연결 테스트</button>
+          <button type="button" class="ghost-btn ghost-btn--danger" id="openaiDelete" disabled>삭제</button>
+        </div>
+        <p class="api-test" id="openaiTestOut" hidden></p>
+        <label class="api-model">모델
+          <input id="openaiModel" list="openaiModels" autocomplete="off" spellcheck="false" placeholder="gpt-4o-mini">
+        </label>
+        <datalist id="openaiModels">
+          <option value="gpt-4o-mini"></option>
+          <option value="gpt-4o"></option>
+          <option value="gpt-4.1-mini"></option>
+          <option value="gpt-4.1"></option>
+        </datalist>
+      </section>
+
+      <section class="api-prov" data-provider="gemini">
+        <header class="api-prov__head">
+          <span class="api-prov__logo api-prov__logo--gemini" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.6l2.5 6.9L21.4 12l-6.9 2.5L12 21.4l-2.5-6.9L2.6 12l6.9-2.5z" fill="currentColor"/></svg></span>
+          <span class="api-prov__title"><strong>Google Gemini API 키</strong><small>AIza… · 제미나이(및 지정 시 릴라·뮤즈·루나)가 실제 호출</small></span>
+          <span class="api-state" id="geminiState">미연결</span>
+        </header>
+        <div class="api-field">
+          <label class="sr-only" for="geminiKey">Gemini API 키</label>
+          <input id="geminiKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…">
+          <button type="button" class="api-eye" id="geminiEye" aria-pressed="false">보기</button>
+        </div>
+        <div class="api-actions">
+          <button type="button" class="primary-btn primary-btn--sm" id="save-gemini">저장</button>
+          <button type="button" class="ghost-btn" id="geminiTest" disabled>연결 테스트</button>
+          <button type="button" class="ghost-btn ghost-btn--danger" id="geminiDelete" disabled>삭제</button>
+        </div>
+        <p class="api-test" id="geminiTestOut" hidden></p>
+        <label class="api-model">모델
+          <input id="geminiModel" list="geminiModels" autocomplete="off" spellcheck="false" placeholder="gemini-2.5-flash">
+        </label>
+        <datalist id="geminiModels">
+          <option value="gemini-2.5-flash"></option>
+          <option value="gemini-2.5-flash-lite"></option>
+          <option value="gemini-2.0-flash"></option>
+          <option value="gemini-2.5-pro"></option>
+        </datalist>
+      </section>
+
+      <section class="api-engines">
+        <h3>AI별 엔진</h3>
+        <p class="api-sub">자동은 연결된 키에 맞춰 고릅니다. 한 명만 시뮬레이터로 두거나 다른 엔진으로 바꿀 수 있어요.</p>
+        <div class="api-eng-rows" id="apiEngineRows"></div>
+      </section>
+
+      <div class="api-foot">
+        <button type="button" class="primary-btn primary-btn--sm" data-close>완료</button>
+        <button type="button" class="ghost-btn ghost-btn--danger" id="apiClearAll">저장된 키 모두 삭제</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <noscript>
@@ -510,6 +607,6 @@
   </div>
 </noscript>
 
-<script src="app.js?v=26"></script>
+<script src="app.js?v=27"></script>
 </body>
 </html>
