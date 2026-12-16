@@ -4203,7 +4203,9 @@
     var src = clean.split(/\n+/);
     for (var j = 0; j < src.length && riskLines.length < 4; j++) {
       var rl = src[j].trim();
-      if (rl.length >= 4 && riskRe.test(rl)) riskLines.push(rl.length > 110 ? rl.slice(0, 110) + '…' : rl);
+      var headingText = rl.replace(/^#{1,6}\s*/, '');
+      var isShortHeading = /^#{1,6}\s/.test(rl) && headingText.length <= 14;
+      if (!isShortHeading && rl.length >= 4 && riskRe.test(rl)) riskLines.push(rl.length > 110 ? rl.slice(0, 110) + '…' : rl);
     }
     var out = [];
     out.push('[로컬 간이 분석] API 키가 없어 규칙 기반으로 요약했어요. 정밀한 3줄 요약·리스크 검토는 API 연결에서 OpenAI 또는 Gemini 키를 넣으면 실제 AI가 합니다.');
