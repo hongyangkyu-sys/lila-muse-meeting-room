@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="assets/icon.svg">
 <link rel="manifest" href="manifest.webmanifest">
 <!-- 파일을 고치면 아래 ?v= 값을 올려 주세요. 캐시된 예전 파일 대신 새 파일을 받아 옵니다 -->
-<link rel="stylesheet" href="style.css?v=33">
+<link rel="stylesheet" href="style.css?v=38">
 </head>
 <body>
 
@@ -75,6 +75,10 @@
       <button type="button" class="viewswitch__btn" data-view="archive" aria-pressed="false">
         <span class="viewswitch__emoji" aria-hidden="true">🗂️</span>
         ARCHIVE 기록실
+      </button>
+      <button type="button" class="viewswitch__btn" data-view="hub" aria-pressed="false">
+        <span class="viewswitch__emoji" aria-hidden="true">📄</span>
+        문서 허브 HUB <span class="count-pill" id="hubBadge" hidden>0</span>
       </button>
     </div>
   </div>
@@ -243,6 +247,102 @@
     <div class="archive__list" id="archiveList"></div>
     <p class="hud-empty" id="archiveEmpty" hidden>조건에 맞는 기록이 없어요. 검색어나 필터를 풀어 보세요.</p>
     <p class="hud__foot">회의를 마치면 그 회의록이 <b>회의록</b> 기록으로 자동 보관됩니다 · 이 브라우저에만 저장</p>
+  </section>
+
+  <!-- ── 문서·보고서 허브 (HUB) ── -->
+  <section class="hud hub" id="hub" aria-label="문서·보고서 허브" hidden>
+    <header class="hub__head">
+      <span class="hub__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M7 3.5h7l4 4V20.5H7z"/><path d="M14 3.5V7.5h4"/><path d="M10 12h5M10 15.5h5"/></svg>
+      </span>
+      <div class="hub__titles">
+        <p class="hud__kicker">OPERATION</p>
+        <h2 class="hud__mega hud__mega--sm">HUB</h2>
+        <p class="hub__sub">문서·보고서 허브 — 피닉스 마감보고서, 승인안, 코덱스 로그를 모아 <b>5인 회의 안건</b>·<b>챗지피티/코덱스 전달용 복붙</b>·<b>AI 3줄 요약/리스크 체크</b>로 바로 잇습니다</p>
+      </div>
+      <span class="hud-pill hud-pill--mint" id="hubCountPill">문서 0개</span>
+    </header>
+
+    <!-- 불러오기 -->
+    <div class="hub__intake">
+      <div class="hub__drop" id="hubDrop" tabindex="0" role="button" aria-label="문서 파일 불러오기 — 클릭하거나 파일을 여기로 끌어다 놓으세요">
+        <span class="hub__drop-icon" aria-hidden="true">⬆</span>
+        <div class="hub__drop-text">
+          <strong>문서 파일을 끌어다 놓거나 눌러서 선택</strong>
+          <small>.md · .txt · .json · .csv · .html · .log · 여러 파일 동시 선택 OK · 이 브라우저에만 보관</small>
+        </div>
+        <input type="file" id="hubFileInput" multiple hidden
+               accept=".md,.markdown,.txt,.json,.csv,.html,.htm,.log,.tsv,text/plain,text/markdown,application/json,text/csv,text/html">
+      </div>
+      <details class="hub__paste">
+        <summary>텍스트 직접 붙여넣기</summary>
+        <div class="hub__paste-body">
+          <label class="sr-only" for="hubPasteName">문서 이름</label>
+          <input id="hubPasteName" maxlength="80" placeholder="문서 이름 (예: 피닉스 마감보고서.md)">
+          <label class="sr-only" for="hubPasteText">문서 내용</label>
+          <textarea id="hubPasteText" rows="5" placeholder="문서 내용을 붙여넣으세요"></textarea>
+          <button type="button" class="hud-btn hud-btn--accent" id="hubPasteAdd">허브에 보관</button>
+        </div>
+      </details>
+    </div>
+
+    <!-- Google Drive -->
+    <section class="hub__drive" id="hubDrive" aria-label="Google Drive 연동">
+      <header class="hub__drive-head">
+        <div class="hub__drive-title">
+          <strong>Google Drive에서 불러오기</strong>
+          <small id="driveStatus">Client ID를 넣으면 내 드라이브의 최근 문서·마크다운·텍스트·Google Docs를 바로 가져옵니다</small>
+        </div>
+        <button type="button" class="hud-btn hud-btn--ghost" id="driveGuideBtn">1회 설정 가이드</button>
+      </header>
+      <div class="hub__drive-row">
+        <label class="sr-only" for="driveClientId">Google OAuth Client ID</label>
+        <input id="driveClientId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
+               placeholder="Google OAuth Client ID · 1234-abc.apps.googleusercontent.com">
+        <button type="button" class="ghost-btn" id="driveSaveBtn">저장</button>
+        <button type="button" class="hud-btn hud-btn--accent" id="driveConnectBtn">드라이브 연결</button>
+        <button type="button" class="hud-btn hud-btn--ghost" id="driveRefreshBtn" hidden>새로고침</button>
+      </div>
+      <div class="hub__drive-list" id="driveList" hidden></div>
+      <p class="hub__sync-note">Client ID 설정이 없어도 <b>PC의 Google Drive 동기화 폴더</b>(예: <code>F:\내 드라이브</code>, <code>G:\내 드라이브</code>)의 파일을 위 영역으로 끌어다 놓거나 <b>파일 선택</b>으로 바로 열 수 있어요.</p>
+    </section>
+
+    <!-- 보관함 + 미리보기 -->
+    <div class="hub__grid">
+      <aside class="hub__side">
+        <div class="hub__side-head">
+          <strong>보관함</strong>
+          <span class="hub__side-count" id="hubListCount">0</span>
+        </div>
+        <label class="sr-only" for="hubSearch">보관 문서 검색</label>
+        <input id="hubSearch" type="search" autocomplete="off" placeholder="파일명·내용 검색">
+        <ul class="hub__list" id="hubList"></ul>
+        <p class="hub__empty" id="hubEmpty">아직 불러온 문서가 없어요. 위에서 파일을 불러와 보세요.</p>
+      </aside>
+      <section class="hub__doc" id="hubDoc" aria-label="문서 미리보기">
+        <div class="hub__doc-empty" id="hubDocEmpty">
+          <strong>문서를 고르면 여기에 미리보기와 1클릭 작업이 열립니다</strong>
+          <span>🎯 회의실 안건 전송 · 📋 챗지피티/코덱스 전달용 복붙 · ✨ AI 3줄 요약 / 리스크 체크</span>
+        </div>
+        <div class="hub__doc-body" id="hubDocBody" hidden>
+          <header class="hub__doc-head">
+            <div class="hub__doc-title">
+              <strong id="hubDocName">—</strong>
+              <small id="hubDocMeta">—</small>
+            </div>
+            <button type="button" class="icon-btn" id="hubDocDelete" aria-label="이 문서 삭제" title="이 문서 삭제">✕</button>
+          </header>
+          <div class="hub__actions">
+            <button type="button" class="primary-btn primary-btn--sm" id="hubToMeetingBtn">🎯 회의실 안건으로 보내기</button>
+            <button type="button" class="hud-btn hud-btn--accent" id="hubCopyPasteBtn">📋 챗지피티/코덱스 전달용 복사</button>
+            <button type="button" class="hud-btn" id="hubAiBtn">✨ AI 3줄 요약 / 리스크 체크</button>
+          </div>
+          <div class="hub__aiout" id="hubAiOut" hidden></div>
+          <div class="hub__preview" id="hubPreview" tabindex="0" aria-label="문서 미리보기"></div>
+        </div>
+      </section>
+    </div>
+    <p class="hud__foot">불러온 문서는 <b>이 브라우저(localStorage)</b>에만 보관되고 서버·GitHub로 전송되지 않습니다 · AI 요약만 연결된 OpenAI/Gemini 키로 브라우저에서 직접 호출합니다</p>
   </section>
 
   <!-- ── 회의 설정 ── -->
@@ -633,6 +733,39 @@
   </div>
 </div>
 
+<!-- ── Google Drive 1회 설정 가이드 모달 ── -->
+<div class="modal" id="driveModal" hidden>
+  <div class="modal__scrim" data-close></div>
+  <div class="modal__panel modal__panel--wide" role="dialog" aria-modal="true" aria-labelledby="driveGuideTitle">
+    <div class="modal__scroll">
+      <div class="modal__head">
+        <div>
+          <span class="eyebrow">GOOGLE DRIVE · ONE-TIME SETUP</span>
+          <h2 class="modal__title" id="driveGuideTitle">Google Drive 연동 1회 설정 가이드</h2>
+          <p class="modal__sub">정적 GitHub Pages에는 서버가 없어서, 내 Google OAuth Client ID로 브라우저에서 바로 읽기 전용으로 연결합니다. 한 번만 만들어 붙여넣으면 됩니다.</p>
+        </div>
+        <button type="button" class="icon-btn" data-close aria-label="닫기">✕</button>
+      </div>
+      <ol class="drive-guide__steps">
+        <li><b>Google Cloud Console</b> (<code>console.cloud.google.com</code>)에서 새 프로젝트를 만들고 <b>API 및 서비스 → 라이브러리</b>에서 <b>Google Drive API</b>를 <b>사용</b>으로 바꿉니다.</li>
+        <li><b>OAuth 동의 화면</b> — 사용자 유형 <b>외부</b>, 앱 이름·지원 이메일 입력 → <b>테스트 사용자</b>에 본인 Google 계정 이메일을 추가합니다.</li>
+        <li><b>사용자 인증 정보 만들기 → OAuth 클라이언트 ID → 웹 애플리케이션</b>을 고릅니다.</li>
+        <li><b>승인된 자바스크립트 원본</b>에 <code>https://hongyangkyu-sys.github.io</code> 를 그대로 넣습니다(로컬 테스트용 <code>http://localhost:8000</code>은 선택).</li>
+        <li>만들어진 <b>Client ID</b>(<code>…apps.googleusercontent.com</code>)를 복사해 허브의 입력칸에 붙여넣고 <b>저장 → 드라이브 연결</b>을 누릅니다. Google 로그인 창에서 읽기 전용(<code>drive.readonly</code>) 권한만 허용합니다.</li>
+      </ol>
+      <p class="api-note">
+        <b>Client ID는 비밀번호가 아닙니다.</b> 브라우저에 공개되는 식별자라 이 브라우저의 localStorage(<code>lila-drive-client-v1</code>)에만 저장해도 안전합니다. 액세스 토큰은 메모리에만 두고 저장하지 않으며, 페이지를 새로고침하면 <b>드라이브 연결</b>만 다시 누르면 됩니다. 테스트 모드의 동의 화면은 Google 정책상 약 7일 뒤 만료될 수 있어 다시 연결을 요청할 수 있습니다.
+      </p>
+      <p class="api-note api-note--warn">
+        <b>설정이 번거로우면</b> Google Drive 데스크톱 동기화 폴더(예: <code>F:\내 드라이브</code>)에서 .md/.txt/.json/.csv/.html 파일을 허브 영역으로 끌어다 놓거나 <b>파일 선택</b>으로 여는 방법이 가장 빠릅니다. Google Docs 문서는 <b>파일 → 다운로드 → 텍스트(.txt)</b>로 저장한 뒤 끌어다 놓으면 됩니다.
+      </p>
+      <div class="api-foot">
+        <button type="button" class="primary-btn primary-btn--sm" data-close>확인</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <noscript>
@@ -641,6 +774,6 @@
   </div>
 </noscript>
 
-<script src="app.js?v=37"></script>
+<script src="app.js?v=38"></script>
 </body>
 </html>

@@ -225,7 +225,8 @@
   async function apiFetch(url, opts, timeoutMs) {
     var ctrl = new AbortController();
     var timer = setTimeout(function () { ctrl.abort(); }, timeoutMs || 25000);
-    var outer = state.apiAbort;
+    /* detached: 회의 중단(apiAbort)과 무관하게 단독으로 쓰는 호출(허브 AI 요약 등) */
+    var outer = opts.detached ? null : state.apiAbort;
     var relay = function () { ctrl.abort(); };
     if (outer && outer.signal) outer.signal.addEventListener('abort', relay);
     try {
@@ -271,7 +272,8 @@
     var data = await apiFetch(PROVIDERS.openai.base + '/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
+      detached: !!opts.detached
     }, opts.timeout || 25000);
     var pick = data && data.choices && data.choices[0];
     var txt = pick && pick.message && pick.message.content;
@@ -290,7 +292,8 @@
     var data = await apiFetch(PROVIDERS.gemini.base + '/models/' + encodeURIComponent(model) + ':generateContent', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
+      detached: !!opts.detached
     }, opts.timeout || 25000);
     var cand = data && data.candidates && data.candidates[0];
     var parts = (cand && cand.content && cand.content.parts) || [];
@@ -300,11 +303,12 @@
     return txt;
   }
 
-  async function pickGeminiFallbackModels(key, excludeModel) {
+  async function pickGeminiFallbackModels(key, excludeModel, detached) {
     var candidates = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
     try {
       var gdata = await apiFetch(PROVIDERS.gemini.base + '/models?pageSize=200', {
-        headers: { 'x-goog-api-key': key }
+        headers: { 'x-goog-api-key': key },
+        detached: !!detached
       }, 12000);
       var listed = ((gdata && gdata.models) || []).filter(function (m) {
         return (m.supportedGenerationMethods || []).indexOf('generateContent') !== -1;
@@ -333,7 +337,7 @@
       return await callGeminiOnce(key, primary, system, user, opts);
     } catch (err) {
       if (err && (err.status === 404 || err.status === 400)) {
-        var alts = await pickGeminiFallbackModels(key, primary);
+        var alts = await pickGeminiFallbackModels(key, primary, opts.detached);
         for (var i = 0; i < alts.length; i++) {
           try {
             var res = await callGeminiOnce(key, alts[i], system, user, opts);
@@ -374,14 +378,24 @@
     }
 
     var persona = personById(line.speaker);
+    var docCtx = state.docContext && state.docContext.content ? state.docContext : null;
     var system = persona.prompt.replace('{주제}', state.topic) +
       '\n\n[지금 상황]\n- 이 회의는 실제 API로 진행되는 5인 토론이야. 사용자에게 말하는 게 아니라 다른 참가자와 토론하는 거야.\n' +
       '- 전체 ' + built.lines.length + '턴 중 ' + line.turn + '번째, 단계: ' + line.label + '.\n' +
+      (docCtx ? '- 지금은 첨부 문서 「' + docCtx.name + '」를 교차 검수하는 회의야. 문서에 없는 숫자를 지어내지 말고, 확인된 값과 추정을 구분해.\n' : '') +
       '- 발언문만 써. 이름표, 인사, 머리말, 지시문 설명은 쓰지 마. 3~5문장, 400자 이내.';
     var prev = state.transcript.slice(-5).map(function (l) {
       return l.name + ': ' + String(l.text).replace(/\s+/g, ' ').slice(0, 320);
     }).join('\n');
-    var user = (prev ? '앞선 발언:\n' + prev + '\n\n' : '') +
+    var docBlock = '';
+    if (docCtx) {
+      var full = String(docCtx.content);
+      var excerpt = full.slice(0, 4200);
+      docBlock = '\n\n[검토 대상 문서 · ' + docCtx.name + ' · 원문 ' + full.length + '자 중 앞 ' + excerpt.length + '자]\n' +
+        excerpt + (full.length > excerpt.length ? '\n…(이하 생략)' : '') + '\n[문서 끝]\n' +
+        '위 문서를 실제로 읽고, 문서의 구체적인 문장·숫자·빠진 점을 근거로 들어 검토해.\n';
+    }
+    var user = (prev ? '앞선 발언:\n' + prev + '\n\n' : '') + docBlock +
       '이번 순서: ' + persona.name + ' (' + persona.role + ')\n주제: ' + state.topic + '\n' +
       '앞선 흐름에서 한 가지를 반박하거나 조건을 붙이고, 네 역할의 관점으로 다음 말을 이어 가.';
 
@@ -1813,8 +1827,8 @@
   /* ─────────────────────────────────────────
      6. 대본 조립
      ───────────────────────────────────────── */
-  function buildScript(topic, turns, memberIds) {
-    var domain = detectDomain(topic);
+  function buildScript(topic, turns, memberIds, extraText) {
+    var domain = detectDomain(topic + ' ' + String(extraText || '').slice(0, 2500));
     var plan = PLANS[turns] || PLANS[10];
     var members = pickMembers(memberIds || []);
     var seed = hash(topic + '|' + turns + '|' + members.map(function (p) { return p.id; }).join(','));
@@ -2031,7 +2045,8 @@
     startedAt: 0,
     entryId: null,
     apiAbort: null,
-    runStats: null
+    runStats: null,
+    docContext: null
   };
 
   var el = {};
@@ -2474,16 +2489,18 @@
       ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
   }
 
-  var VIEWS = ['basic', 'office', 'vigil', 'archive'];
+  var VIEWS = ['basic', 'office', 'vigil', 'archive', 'hub'];
   function setView(view) {
     state.view = VIEWS.indexOf(view) !== -1 ? view : 'basic';
     var office = state.view === 'office';
     if (el.office) el.office.hidden = !office;
     if (el.vigil) el.vigil.hidden = state.view !== 'vigil';
     if (el.archive) el.archive.hidden = state.view !== 'archive';
+    if (el.hub) el.hub.hidden = state.view !== 'hub';
     document.body.classList.toggle('view-office', office);
     document.body.classList.toggle('view-vigil', state.view === 'vigil');
     document.body.classList.toggle('view-archive', state.view === 'archive');
+    document.body.classList.toggle('view-hub', state.view === 'hub');
     $$('.viewswitch__btn').forEach(function (btn) {
       var on = btn.getAttribute('data-view') === state.view;
       btn.classList.toggle('is-on', on);
@@ -2491,6 +2508,7 @@
     });
     if (state.view === 'vigil') { vigilBoard = readVigil(); renderVigil(); renderVigilLive(); }
     if (state.view === 'archive') { archiveOps = readArchive(); renderArchive(); }
+    if (state.view === 'hub') renderHub();
     savePrefs();
   }
 
@@ -2530,7 +2548,7 @@
       el.room.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
-    var built = buildScript(topic, turns, memberIds);
+    var built = buildScript(topic, turns, memberIds, state.docContext ? state.docContext.content : '');
     state.members = built.members.map(function (p) { return p.id; });
     state.runStats = freshRunStats(topic, turns, built.members);
     state.apiAbort = (typeof AbortController !== 'undefined') ? new AbortController() : null;
@@ -2543,6 +2561,9 @@
           return p.name + ' ' + engineBadge(state.runStats.engines[p.id]);
         }).join(' · ') + ')'
       : '전원 시뮬레이터 (API 키 없음)'));
+    if (state.docContext) {
+      addSystem('📄 첨부 문서 · ' + state.docContext.name + ' (' + state.docContext.content.length.toLocaleString() + '자) — 이 문서를 바탕으로 교차 검수합니다');
+    }
     renderVigilLive();
     renderRunMode();
 
@@ -2946,6 +2967,7 @@
       return;
     }
     if (state.running) return;
+    state.docContext = null;
     var checked = $('input[name="turns"]:checked');
     state.turns = checked ? Number(checked.value) : (state.turns || 10);
     savePrefs();
@@ -2956,6 +2978,7 @@
     state.runId++;
     state.skip = true;
     state.running = false;
+    state.docContext = null;
     state.timers.forEach(function (t) { clearTimeout(t.id); t.resolve(); });
     state.timers = [];
     el.setup.hidden = false;
@@ -3773,6 +3796,802 @@
     });
   }
 
+  /* ─────────────────────────────────────────
+     10-D. 문서·보고서 허브 (HUB) — v38
+     로컬 문서(.md/.txt/.json/.csv/.html) 불러오기·검색·보관,
+     5인 회의 안건 전송, 챗지피티/코덱스 전달용 복붙, AI 3줄 요약·리스크 체크,
+     Google Drive(GIS 토큰 클라이언트) 최근 문서 불러오기.
+     ───────────────────────────────────────── */
+  var HUB_KEY = 'lila-hub-docs-v1';
+  var HUB_ACTIVE_KEY = 'lila-hub-active-v1';
+  var DRIVE_CLIENT_KEY = 'lila-drive-client-v1';
+  var HUB_ALLOWED = ['md', 'markdown', 'txt', 'json', 'csv', 'tsv', 'html', 'htm', 'log'];
+  var HUB_MAX_CHARS = 120000;
+  var HUB_MAX_DOCS = 15;
+  var HUB_DELIVERY_CHARS = 12000;
+  var hubDocs = [];
+  var hubActiveId = '';
+  var hubAiBusy = false;
+  var hubAiError = '';
+  var driveToken = '';
+  var driveTokenExp = 0;
+  var driveClient = null;
+  var driveClientIdInUse = '';
+  var driveFiles = [];
+  var driveLoading = false;
+  var gisLoader = null;
+
+  function hubExtOf(name) {
+    var m = /\.([A-Za-z0-9]+)$/.exec(String(name || '').trim());
+    return m ? m[1].toLowerCase() : '';
+  }
+  function hubIsAllowed(name, mime) {
+    var ext = hubExtOf(name);
+    if (HUB_ALLOWED.indexOf(ext) !== -1) return true;
+    var m = String(mime || '');
+    return /^text\//i.test(m) || /json|csv|markdown/i.test(m);
+  }
+  function hubSourceLabel(s) {
+    if (s === 'drive') return 'Google Drive';
+    if (s === 'paste') return '직접 붙여넣기';
+    return '로컬 파일';
+  }
+  function hubProviderLabel(p) {
+    if (p === 'openai') return 'OpenAI';
+    if (p === 'gemini') return 'Gemini';
+    if (p === 'local') return '로컬 간이 분석';
+    return String(p || '');
+  }
+  function hubDateLabel(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  function readHubDocs() {
+    var raw = safeJSON(HUB_KEY, []);
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(function (d) {
+      return d && d.id && d.name && typeof d.content === 'string';
+    }).map(function (d) {
+      return {
+        id: String(d.id), name: String(d.name), ext: String(d.ext || hubExtOf(d.name) || 'txt'),
+        source: d.source || 'local', size: Number(d.size) || d.content.length,
+        content: d.content, addedAt: d.addedAt || new Date().toISOString(),
+        modifiedAt: d.modifiedAt || '', driveId: d.driveId || '',
+        ai: (d.ai && d.ai.text) ? { text: String(d.ai.text), provider: String(d.ai.provider || ''), at: d.ai.at || '' } : null
+      };
+    });
+  }
+  function writeHubDocs() {
+    var list = hubDocs.slice(0, HUB_MAX_DOCS);
+    for (var guard = 0; guard < 40; guard++) {
+      try {
+        localStorage.setItem(HUB_KEY, JSON.stringify(list));
+        hubDocs = list;
+        return true;
+      } catch (e) {
+        if (list.length > 1) { list.pop(); continue; }
+        if (list.length === 1 && list[0].content.length > 20000) {
+          var half = Math.floor(list[0].content.length / 2);
+          var copy = {};
+          for (var k in list[0]) if (Object.prototype.hasOwnProperty.call(list[0], k)) copy[k] = list[0][k];
+          copy.content = String(copy.content).slice(0, half);
+          list[0] = copy;
+          continue;
+        }
+        toast('브라우저 저장 공간이 부족해 문서를 저장하지 못했어요');
+        return false;
+      }
+    }
+    return false;
+  }
+
+  function addHubDoc(input) {
+    var content = String(input.content == null ? '' : input.content);
+    var truncated = content.length > HUB_MAX_CHARS;
+    if (truncated) content = content.slice(0, HUB_MAX_CHARS);
+    var name = String(input.name || '문서.txt').trim().slice(0, 120) || '문서.txt';
+    var ext = hubExtOf(name) || String(input.ext || 'txt').toLowerCase();
+    var source = input.source || 'local';
+    var existing = null;
+    for (var i = 0; i < hubDocs.length; i++) {
+      if (hubDocs[i].name === name && hubDocs[i].source === source) { existing = hubDocs[i]; break; }
+    }
+    var doc;
+    if (existing) {
+      doc = existing;
+      doc.content = content;
+      doc.size = content.length;
+      doc.ext = ext;
+      doc.addedAt = new Date().toISOString();
+      if (input.modifiedAt) doc.modifiedAt = input.modifiedAt;
+      if (input.driveId) doc.driveId = input.driveId;
+      doc.ai = null;
+      hubDocs = [doc].concat(hubDocs.filter(function (d) { return d.id !== doc.id; }));
+    } else {
+      doc = {
+        id: 'doc-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 900 + 100),
+        name: name, ext: ext, source: source,
+        size: content.length, content: content,
+        addedAt: new Date().toISOString(), modifiedAt: input.modifiedAt || '',
+        driveId: input.driveId || '', ai: null
+      };
+      hubDocs.unshift(doc);
+    }
+    if (hubDocs.length > HUB_MAX_DOCS) hubDocs = hubDocs.slice(0, HUB_MAX_DOCS);
+    hubActiveId = doc.id;
+    hubAiError = '';
+    try { localStorage.setItem(HUB_ACTIVE_KEY, hubActiveId); } catch (e) {}
+    writeHubDocs();
+    if (truncated) toast('문서가 길어 앞 ' + HUB_MAX_CHARS.toLocaleString() + '자만 보관했어요');
+    return doc;
+  }
+
+  function hubReadFileText(file) {
+    if (file && typeof file.text === 'function') return file.text();
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(String(fr.result || '')); };
+      fr.onerror = function () { reject(fr.error || new Error('READ')); };
+      fr.readAsText(file);
+    });
+  }
+  async function hubLoadFiles(fileList) {
+    var files = Array.prototype.slice.call(fileList || []);
+    if (!files.length) return;
+    var ok = 0, skipped = 0;
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i];
+      if (!hubIsAllowed(f.name, f.type)) { skipped++; continue; }
+      try {
+        var text = await hubReadFileText(f);
+        addHubDoc({
+          name: f.name, content: text, source: 'local',
+          modifiedAt: f.lastModified ? new Date(f.lastModified).toISOString() : ''
+        });
+        ok++;
+      } catch (e) { skipped++; }
+    }
+    renderHub();
+    if (ok && skipped) toast(ok + '개 문서를 허브에 보관했어요 · ' + skipped + '개는 지원하지 않아 건너뜀');
+    else if (ok) toast(ok + '개 문서를 허브에 보관했어요');
+    else if (skipped) toast('지원하지 않는 파일이에요 (.md .txt .json .csv .html .log)');
+  }
+
+  function hubActiveDoc() {
+    for (var i = 0; i < hubDocs.length; i++) if (hubDocs[i].id === hubActiveId) return hubDocs[i];
+    return null;
+  }
+  function hubQuery() {
+    return el.hubSearch ? String(el.hubSearch.value || '').trim() : '';
+  }
+  function hubUpdateCounts() {
+    var n = hubDocs.length;
+    if (el.hubBadge) { el.hubBadge.hidden = !n; el.hubBadge.textContent = String(n); }
+    if (el.hubCountPill) el.hubCountPill.textContent = '문서 ' + n + '개';
+  }
+  function hubEscapeRegExp(s) {
+    return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+  function hubPreviewHTML(text, query) {
+    var q = String(query || '').slice(0, 80);
+    if (!q) return esc(text);
+    var re;
+    try { re = new RegExp(hubEscapeRegExp(q), 'gi'); } catch (e) { return esc(text); }
+    var out = '', last = 0, m, count = 0;
+    while (count < 300 && (m = re.exec(text))) {
+      if (!m[0].length) { re.lastIndex++; continue; }
+      if (m.index < last) { re.lastIndex = last; continue; }
+      out += esc(text.slice(last, m.index)) + '<mark>' + esc(m[0]) + '</mark>';
+      last = m.index + m[0].length;
+      count++;
+    }
+    out += esc(text.slice(last));
+    return out;
+  }
+
+  function renderHubList() {
+    if (!el.hubList) return;
+    var q = hubQuery().toLowerCase();
+    var list = hubDocs.filter(function (d) {
+      if (!q) return true;
+      return d.name.toLowerCase().indexOf(q) !== -1 || d.content.toLowerCase().indexOf(q) !== -1;
+    });
+    if (el.hubListCount) el.hubListCount.textContent = String(list.length);
+    if (!hubDocs.length) {
+      el.hubList.innerHTML = '';
+      if (el.hubEmpty) { el.hubEmpty.hidden = false; el.hubEmpty.textContent = '아직 불러온 문서가 없어요. 위에서 파일을 불러와 보세요.'; }
+      return;
+    }
+    if (!list.length) {
+      el.hubList.innerHTML = '';
+      if (el.hubEmpty) { el.hubEmpty.hidden = false; el.hubEmpty.textContent = '검색어에 맞는 문서가 없어요.'; }
+      return;
+    }
+    if (el.hubEmpty) el.hubEmpty.hidden = true;
+    el.hubList.innerHTML = list.map(function (d) {
+      var meta = (d.size || d.content.length).toLocaleString() + '자 · ' + hubSourceLabel(d.source) +
+        (d.ai ? ' · <span class="hub__item-ai">AI 분석✓</span>' : '');
+      return '<li class="hub__item-row">' +
+        '<button type="button" class="hub__item' + (d.id === hubActiveId ? ' is-on' : '') + '" data-hub-id="' + esc(d.id) + '">' +
+          '<span class="hub__item-name"><span class="hub__ext">' + esc(d.ext || 'txt') + '</span><b>' + esc(d.name) + '</b></span>' +
+          '<span class="hub__item-meta">' + meta + '</span>' +
+        '</button>' +
+        '<button type="button" class="hub__item-del" data-hub-del="' + esc(d.id) + '" aria-label="' + esc(d.name) + ' 삭제" title="삭제">✕</button>' +
+      '</li>';
+    }).join('');
+  }
+
+  function renderHubAiOut(doc) {
+    var box = el.hubAiOut;
+    if (!box) return;
+    if (doc && hubAiError) {
+      box.hidden = false;
+      box.innerHTML =
+        '<div class="hub__aiout-head"><b>AI 3줄 요약 / 리스크 체크</b><span class="hud-pill hud-pill--amber">실패</span></div>' +
+        '<pre class="hub__aiout-body">' + esc(hubAiError) + '</pre>';
+      return;
+    }
+    if (doc && doc.ai && doc.ai.text) {
+      box.hidden = false;
+      box.innerHTML =
+        '<div class="hub__aiout-head">' +
+          '<b>AI 3줄 요약 / 리스크 체크</b>' +
+          '<span class="hud-pill' + (doc.ai.provider === 'local' ? ' hud-pill--amber' : ' hud-pill--mint') + '">' + esc(hubProviderLabel(doc.ai.provider)) + '</span>' +
+          (doc.ai.at ? '<span class="hud-pill hud-pill--muted">' + esc(hubDateLabel(doc.ai.at)) + '</span>' : '') +
+          '<button type="button" class="hud-btn hud-btn--ghost" id="hubAiCopyBtn">복사</button>' +
+        '</div>' +
+        '<pre class="hub__aiout-body">' + esc(doc.ai.text) + '</pre>';
+      var copyBtn = box.querySelector('#hubAiCopyBtn');
+      if (copyBtn) copyBtn.addEventListener('click', function () {
+        hubCopyText(doc.ai.text, copyBtn, 'AI 요약을 복사했어요');
+      });
+      return;
+    }
+    box.hidden = true;
+    box.innerHTML = '';
+  }
+
+  function renderHubDoc() {
+    if (!el.hubDocBody) return;
+    var doc = hubActiveDoc();
+    if (!doc) {
+      el.hubDocBody.hidden = true;
+      if (el.hubDocEmpty) el.hubDocEmpty.hidden = false;
+      return;
+    }
+    if (el.hubDocEmpty) el.hubDocEmpty.hidden = true;
+    el.hubDocBody.hidden = false;
+    el.hubDocName.textContent = doc.name;
+    var meta = [(doc.ext || 'txt').toUpperCase(), (doc.size || doc.content.length).toLocaleString() + '자', hubSourceLabel(doc.source)];
+    if (doc.modifiedAt) meta.push('원본 수정 ' + hubDateLabel(doc.modifiedAt));
+    meta.push('불러온 시각 ' + hubDateLabel(doc.addedAt));
+    el.hubDocMeta.textContent = meta.join(' · ');
+    el.hubPreview.innerHTML = hubPreviewHTML(doc.content, hubQuery());
+    el.hubPreview.scrollTop = 0;
+    renderHubAiOut(doc);
+    if (el.hubAiBtn) {
+      el.hubAiBtn.disabled = hubAiBusy;
+      el.hubAiBtn.textContent = hubAiBusy ? '✨ AI 분석 중…' : '✨ AI 3줄 요약 / 리스크 체크';
+    }
+  }
+
+  function renderHub() {
+    hubUpdateCounts();
+    if (!el.hub) return;
+    renderHubList();
+    renderHubDoc();
+  }
+
+  function hubSelect(id) {
+    hubActiveId = id;
+    hubAiError = '';
+    try { localStorage.setItem(HUB_ACTIVE_KEY, id || ''); } catch (e) {}
+    renderHub();
+  }
+  function hubDelete(id, skipConfirm) {
+    var doc = null;
+    hubDocs.forEach(function (d) { if (d.id === id) doc = d; });
+    if (!doc) return;
+    if (!skipConfirm && !window.confirm('「' + doc.name + '」 문서를 허브에서 삭제할까요?')) return;
+    hubDocs = hubDocs.filter(function (d) { return d.id !== id; });
+    if (hubActiveId === id) {
+      hubActiveId = hubDocs.length ? hubDocs[0].id : '';
+      try { localStorage.setItem(HUB_ACTIVE_KEY, hubActiveId); } catch (e) {}
+    }
+    writeHubDocs();
+    hubAiError = '';
+    renderHub();
+    toast('문서를 삭제했어요');
+  }
+  function hubAddPaste() {
+    if (!el.hubPasteText) return;
+    var text = String(el.hubPasteText.value || '');
+    if (!text.trim()) { toast('붙여넣을 문서 내용을 먼저 적어 주세요'); el.hubPasteText.focus(); return; }
+    var name = String(el.hubPasteName.value || '').trim();
+    if (!name) name = '붙여넣은문서-' + shortDate(new Date()) + '.txt';
+    if (!hubExtOf(name)) name += '.txt';
+    addHubDoc({ name: name, content: text, source: 'paste' });
+    el.hubPasteName.value = '';
+    el.hubPasteText.value = '';
+    renderHub();
+    toast('「' + name + '」을 허브에 보관했어요');
+  }
+
+  function hubCopyText(text, btn, msg) {
+    var done = function () {
+      if (btn) flashCopy(btn);
+      toast(msg);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
+    } else {
+      fallbackCopy(text, done);
+    }
+  }
+
+  function hubDeliveryText(doc) {
+    var out = [];
+    out.push('📄 [5인 회의실 HUB 전달 문서]');
+    out.push('문서명: ' + doc.name);
+    out.push('형식: ' + String(doc.ext || 'txt').toUpperCase() + ' · ' + (doc.size || doc.content.length).toLocaleString() +
+      '자 · 출처: ' + hubSourceLabel(doc.source) + ' · 불러온 시각: ' + hubDateLabel(doc.addedAt));
+    if (doc.modifiedAt) out.push('원본 수정: ' + hubDateLabel(doc.modifiedAt));
+    if (doc.ai && doc.ai.text) {
+      out.push('');
+      out.push('── AI 요약·리스크 체크 (' + hubProviderLabel(doc.ai.provider) + ') ──');
+      out.push(String(doc.ai.text).trim());
+    }
+    out.push('');
+    out.push('── 문서 원문 ──');
+    var body = doc.content;
+    if (body.length > HUB_DELIVERY_CHARS) {
+      out.push(body.slice(0, HUB_DELIVERY_CHARS));
+      out.push('… (이하 생략 · 원문 ' + body.length.toLocaleString() + '자 중 앞 ' + HUB_DELIVERY_CHARS.toLocaleString() + '자)');
+    } else {
+      out.push(body);
+    }
+    out.push('');
+    out.push('── 요청 ──');
+    out.push('위 문서를 검토해서 ①핵심 결론 ②리스크·누락·확인 필요 ③다음 액션을 짧게 정리해줘.');
+    return out.join('\n');
+  }
+  function hubCopyDelivery(btn) {
+    var doc = hubActiveDoc();
+    if (!doc) return;
+    hubCopyText(hubDeliveryText(doc), btn, '챗지피티/코덱스 전달용 포맷을 복사했어요');
+  }
+
+  function hubSendToMeeting() {
+    var doc = hubActiveDoc();
+    if (!doc) return;
+    if (state.running) { toast('회의가 진행 중이에요. 끝나거나 건너뛰기 후에 보내 주세요'); return; }
+    var title = doc.name.replace(/\.[^.]+$/, '');
+    var first = '';
+    var lines = doc.content.replace(/\r/g, '').split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i].replace(/^[#>*\-\s`]+/, '').trim();
+      if (l.length >= 4) { first = l.slice(0, 30); break; }
+    }
+    var topic = ('문서 검토: ' + title + (first ? ' — ' + first : '')).slice(0, 90);
+    var hasReal = false;
+    ALL_IDS.forEach(function (id) { if (engineResolve(id) !== 'sim') hasReal = true; });
+    state.docContext = { id: doc.id, name: doc.name, content: doc.content };
+    el.topic.value = topic;
+    setView('basic');
+    toast(hasReal ? '5인 회의를 문서 검토 안건으로 시작합니다' : 'API 키가 없어 시뮬레이터로 진행해요 · 키를 넣으면 5인이 이 문서를 실제로 검토합니다');
+    runMeeting(topic, state.turns, state.members.slice());
+  }
+
+  function hubLocalSummary(text) {
+    var clean = String(text || '').replace(/\r/g, '');
+    var rawLines = clean.split('\n').map(function (l) {
+      return l.replace(/^[#>*\-\s`]+/, '').replace(/\s+/g, ' ').trim();
+    }).filter(function (l) { return l.length >= 4; });
+    var picks = [], seen = {};
+    for (var i = 0; i < rawLines.length && picks.length < 3; i++) {
+      var l = rawLines[i];
+      if (seen[l]) continue;
+      seen[l] = true;
+      picks.push(l.length > 96 ? l.slice(0, 96) + '…' : l);
+    }
+    if (!picks.length) picks.push('내용이 비어 있거나 읽을 수 있는 줄이 없어요.');
+    var riskLines = [];
+    var riskRe = /(에러|오류|실패|경고|위험|리스크|손실|중단|보류|미확인|미검증|누락|확인\s*필요|TODO|FIXME|FAIL|ERROR|WARN|CRITICAL|BLOCKED|exception)/i;
+    var src = clean.split(/\n+/);
+    for (var j = 0; j < src.length && riskLines.length < 4; j++) {
+      var rl = src[j].trim();
+      if (rl.length >= 4 && riskRe.test(rl)) riskLines.push(rl.length > 110 ? rl.slice(0, 110) + '…' : rl);
+    }
+    var out = [];
+    out.push('[로컬 간이 분석] API 키가 없어 규칙 기반으로 요약했어요. 정밀한 3줄 요약·리스크 검토는 API 연결에서 OpenAI 또는 Gemini 키를 넣으면 실제 AI가 합니다.');
+    out.push('');
+    out.push('요약:');
+    picks.forEach(function (p) { out.push('- ' + p); });
+    out.push('');
+    out.push('리스크 체크:');
+    if (riskLines.length) riskLines.forEach(function (r) { out.push('- ⚠️ ' + r); });
+    else out.push('- 뚜렷한 위험·오류 키워드는 찾지 못했어요. 숫자와 기간의 근거는 직접 확인하세요.');
+    out.push('');
+    out.push('확인 필요:');
+    out.push('- ' + (/\d/.test(clean) ? '문서에 나온 숫자·기간이 최신 원본과 같은지 확인하세요.' : '문서에 수치·출처가 적혀 있지 않아 판단 근거를 따로 확인해야 해요.'));
+    return out.join('\n');
+  }
+
+  async function hubAiCheck() {
+    var doc = hubActiveDoc();
+    if (!doc || hubAiBusy) return;
+    hubAiError = '';
+    var prov = keyOf('openai') ? 'openai' : (keyOf('gemini') ? 'gemini' : '');
+    hubAiBusy = true;
+    if (el.hubAiBtn) { el.hubAiBtn.disabled = true; el.hubAiBtn.textContent = '✨ AI 분석 중…'; }
+    if (el.hubAiOut) {
+      el.hubAiOut.hidden = false;
+      el.hubAiOut.innerHTML =
+        '<div class="hub__aiout-head"><b>AI 3줄 요약 / 리스크 체크</b><span class="hud-pill hud-pill--amber">' +
+          (prov ? hubProviderLabel(prov) + ' 호출 중…' : '로컬 분석 중…') + '</span></div>' +
+        '<pre class="hub__aiout-body">' +
+          (prov ? '연결된 ' + hubProviderLabel(prov) + ' 키로 문서를 읽고 요약·리스크를 정리하는 중입니다…'
+                : 'API 키가 없어 로컬 규칙으로 요약합니다…') +
+        '</pre>';
+    }
+    try {
+      if (!prov) {
+        await wait(260);
+        doc.ai = { text: hubLocalSummary(doc.content), provider: 'local', at: new Date().toISOString() };
+      } else {
+        var system = '너는 문서 검수 조수야. 아래 문서를 읽고 반드시 이 형식으로만 한국어로 답해.\n' +
+          '요약:\n- (핵심 한 줄)\n- (핵심 한 줄)\n- (핵심 한 줄)\n' +
+          '리스크 체크:\n- ⚠️ (위험·누락·모순 — 문서의 근거를 짚고 대응 한 줄. 최대 4개, 없으면 "- 특이 리스크 없음")\n' +
+          '확인 필요:\n- (문서에 없는 숫자·근거·누락된 항목, 없으면 "- 없음")\n' +
+          '군더더기, 인사, 머리말은 쓰지 마.';
+        var user = '문서명: ' + doc.name + ' (' + doc.content.length.toLocaleString() + '자)\n\n' + doc.content.slice(0, 14000) +
+          (doc.content.length > 14000 ? '\n…(이하 생략)' : '');
+        var text = await callEngine(prov, system, user, {
+          maxTokens: prov === 'openai' ? 900 : 3200,
+          timeout: 45000,
+          detached: true
+        });
+        doc.ai = { text: String(text).trim().slice(0, 8000), provider: prov, at: new Date().toISOString() };
+      }
+      writeHubDocs();
+      toast(doc.ai.provider === 'local' ? '로컬 간이 요약을 만들었어요 · API 키를 넣으면 실제 AI가 분석합니다' : 'AI 3줄 요약 / 리스크 체크를 저장했어요');
+    } catch (err) {
+      var reason = reasonOf(err);
+      hubAiError = '실제 AI 호출에 실패했어요 · ' + reason + (detailOf(err) ? ' — ' + detailOf(err) : '') +
+        '\n문서를 다시 고른 뒤 한 번 더 시도하거나, API 연결에서 키·모델을 확인해 주세요.';
+      toast('AI 요약 호출 실패 · ' + reason);
+    } finally {
+      hubAiBusy = false;
+      renderHubDoc();
+    }
+  }
+
+  /* ── Google Drive (Google Identity Services 토큰 클라이언트) ── */
+  function driveReadClientId() {
+    try { return localStorage.getItem(DRIVE_CLIENT_KEY) || ''; } catch (e) { return ''; }
+  }
+  function driveWriteClientId(v) {
+    try { localStorage.setItem(DRIVE_CLIENT_KEY, String(v || '').trim()); } catch (e) {}
+  }
+  function driveSetStatus(text, tone) {
+    if (!el.driveStatus) return;
+    el.driveStatus.textContent = text;
+    el.driveStatus.className = tone ? 'is-' + tone : '';
+  }
+  function driveRenderStatus() {
+    if (driveToken && driveTokenExp > Date.now()) {
+      var d = new Date(driveTokenExp);
+      driveSetStatus('드라이브 연결됨 · 읽기 전용 · 토큰 만료 ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ' (브라우저 메모리에만 유지)', 'ok');
+      if (el.driveRefreshBtn) el.driveRefreshBtn.hidden = false;
+    } else if (driveToken) {
+      driveToken = '';
+      driveSetStatus('드라이브 연결이 만료됐어요. ‘드라이브 연결’을 다시 눌러 주세요.', 'fail');
+    }
+  }
+  function loadGis() {
+    if (window.google && window.google.accounts && window.google.accounts.oauth2) return Promise.resolve();
+    if (gisLoader) return gisLoader;
+    gisLoader = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client';
+      s.async = true;
+      s.defer = true;
+      s.onload = function () { resolve(); };
+      s.onerror = function () { gisLoader = null; reject(new Error('GIS_LOAD')); };
+      document.head.appendChild(s);
+    });
+    return gisLoader;
+  }
+  function driveConnect() {
+    if (!el.driveClientId) return;
+    var cid = String(el.driveClientId.value || '').trim();
+    if (!cid) {
+      toast('Google OAuth Client ID를 먼저 넣어 주세요 · ‘1회 설정 가이드’를 눌러 확인할 수 있어요');
+      el.driveClientId.focus();
+      return;
+    }
+    if (cid.indexOf('.apps.googleusercontent.com') === -1) {
+      toast('Client ID는 …apps.googleusercontent.com 형태예요');
+      el.driveClientId.focus();
+      return;
+    }
+    driveWriteClientId(cid);
+    driveSetStatus('Google 로그인 창을 준비하는 중…', 'busy');
+    loadGis().then(function () {
+      if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+        driveSetStatus('Google 로그인 스크립트를 사용할 수 없어요. 네트워크를 확인해 주세요.', 'fail');
+        return;
+      }
+      if (!driveClient || driveClientIdInUse !== cid) {
+        driveClientIdInUse = cid;
+        driveClient = window.google.accounts.oauth2.initTokenClient({
+          client_id: cid,
+          scope: 'https://www.googleapis.com/auth/drive.readonly',
+          callback: function (resp) {
+            if (resp && resp.access_token) {
+              driveToken = resp.access_token;
+              driveTokenExp = Date.now() + (Number(resp.expires_in) || 3600) * 1000;
+              driveRenderStatus();
+              driveListFiles();
+            } else {
+              driveSetStatus('드라이브 연결이 취소됐거나 토큰을 받지 못했어요.', 'fail');
+            }
+          },
+          error_callback: function (err) {
+            var t = (err && (err.message || err.type)) || '팝업 차단 또는 설정 오류';
+            if (/popup/i.test(t)) t = '로그인 팝업이 차단됐어요. 이 사이트의 팝업을 허용해 주세요';
+            driveSetStatus('드라이브 연결 실패 · ' + t, 'fail');
+          }
+        });
+      }
+      try {
+        driveClient.requestAccessToken({ prompt: '' });
+      } catch (e) {
+        driveSetStatus('드라이브 연결을 시작하지 못했어요 · ' + (e && e.message ? e.message : '알 수 없는 오류'), 'fail');
+      }
+    }).catch(function () {
+      driveSetStatus('Google 로그인 스크립트를 불러오지 못했어요. 네트워크를 확인해 주세요.', 'fail');
+    });
+  }
+  function driveApiFetch(url) {
+    return fetch(url, { headers: { Authorization: 'Bearer ' + driveToken } }).then(function (res) {
+      if (res.ok) return res;
+      return res.text().then(function (t) {
+        var msg = '';
+        try { var j = JSON.parse(t); msg = (j && j.error && j.error.message) || ''; } catch (x) {}
+        var err = new Error(msg || ('HTTP ' + res.status));
+        err.status = res.status;
+        err.apiMessage = msg;
+        throw err;
+      });
+    });
+  }
+  function driveTypeLabel(mime, name) {
+    if (mime === 'application/vnd.google-apps.document') return 'Google Docs';
+    var ext = hubExtOf(name);
+    if (ext) return ext.toUpperCase();
+    return ({ 'text/plain': 'TXT', 'text/markdown': 'MD', 'application/json': 'JSON', 'text/csv': 'CSV', 'text/html': 'HTML' }[mime]) || '문서';
+  }
+  function driveRenderList() {
+    if (!el.driveList) return;
+    el.driveList.hidden = false;
+    if (!driveFiles.length) {
+      el.driveList.innerHTML = '<p class="hub__drive-empty">불러올 수 있는 최근 문서·마크다운·텍스트·Google Docs가 없어요.</p>';
+      return;
+    }
+    el.driveList.innerHTML = driveFiles.map(function (f) {
+      var meta = driveTypeLabel(f.mimeType, f.name) + ' · 수정 ' + hubDateLabel(f.modifiedTime) +
+        (f.size ? ' · ' + Number(f.size).toLocaleString() + 'B' : '');
+      return '<div class="hub__drive-item">' +
+        '<div class="hub__drive-item-info"><b>' + esc(f.name) + '</b><small>' + esc(meta) + '</small></div>' +
+        '<button type="button" class="hud-btn" data-drive-import="' + esc(f.id) + '">허브로 불러오기</button>' +
+      '</div>';
+    }).join('');
+  }
+  function driveListFiles() {
+    if (!driveToken || driveLoading) return;
+    driveLoading = true;
+    if (el.driveRefreshBtn) el.driveRefreshBtn.disabled = true;
+    if (el.driveList) {
+      el.driveList.hidden = false;
+      el.driveList.innerHTML = '<p class="hub__drive-empty">드라이브에서 최근 문서를 찾는 중…</p>';
+    }
+    var q = "trashed = false and (" +
+      "mimeType = 'application/vnd.google-apps.document' or " +
+      "mimeType = 'text/markdown' or mimeType = 'text/plain' or mimeType = 'application/json' or " +
+      "mimeType = 'text/csv' or mimeType = 'text/html' or " +
+      "name contains '.md' or name contains '.markdown' or name contains '.txt' or name contains '.json' or " +
+      "name contains '.csv' or name contains '.html' or name contains '.log')";
+    var params = [
+      'q=' + encodeURIComponent(q),
+      'orderBy=' + encodeURIComponent('modifiedTime desc'),
+      'pageSize=20',
+      'fields=' + encodeURIComponent('files(id,name,mimeType,modifiedTime,size,webViewLink)'),
+      'supportsAllDrives=true',
+      'includeItemsFromAllDrives=true'
+    ].join('&');
+    driveApiFetch('https://www.googleapis.com/drive/v3/files?' + params)
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        driveFiles = (data && data.files) || [];
+        driveLoading = false;
+        if (el.driveRefreshBtn) el.driveRefreshBtn.disabled = false;
+        driveRenderList();
+      })
+      .catch(function (err) {
+        driveLoading = false;
+        if (el.driveRefreshBtn) el.driveRefreshBtn.disabled = false;
+        if (err && err.status === 401) {
+          driveToken = '';
+          driveSetStatus('드라이브 연결이 만료됐어요. ‘드라이브 연결’을 다시 눌러 주세요.', 'fail');
+        } else {
+          driveSetStatus('드라이브 목록을 불러오지 못했어요 · ' + reasonOf(err) + (detailOf(err) ? ' — ' + detailOf(err) : ''), 'fail');
+        }
+        if (el.driveList) {
+          el.driveList.hidden = false;
+          el.driveList.innerHTML = '<p class="hub__drive-empty">목록을 불러오지 못했어요. 잠시 후 ‘새로고침’을 눌러 보세요.</p>';
+        }
+      });
+  }
+  async function driveImport(id, btn) {
+    var file = null;
+    driveFiles.forEach(function (f) { if (f.id === id) file = f; });
+    if (!file) return;
+    if (!driveToken || driveTokenExp <= Date.now()) {
+      driveSetStatus('드라이브 연결이 만료됐어요. ‘드라이브 연결’을 다시 눌러 주세요.', 'fail');
+      toast('드라이브 연결이 만료됐어요. 다시 연결해 주세요');
+      return;
+    }
+    if (btn) { btn.disabled = true; btn.textContent = '가져오는 중…'; }
+    try {
+      var url = file.mimeType === 'application/vnd.google-apps.document'
+        ? 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(id) + '/export?mimeType=' + encodeURIComponent('text/plain')
+        : 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(id) + '?alt=media';
+      var res = await driveApiFetch(url);
+      var text = await res.text();
+      var name = file.name;
+      if (file.mimeType === 'application/vnd.google-apps.document' && !hubExtOf(name)) name += '.txt';
+      addHubDoc({ name: name, content: text, source: 'drive', modifiedAt: file.modifiedTime || '', driveId: id });
+      renderHub();
+      toast('「' + name + '」을 드라이브에서 허브로 불러왔어요');
+      if (btn) { btn.textContent = '불러옴 ✓'; btn.classList.add('is-done'); }
+    } catch (err) {
+      if (err && err.status === 401) {
+        driveToken = '';
+        driveSetStatus('드라이브 연결이 만료됐어요. ‘드라이브 연결’을 다시 눌러 주세요.', 'fail');
+      }
+      toast('드라이브 문서를 불러오지 못했어요 · ' + reasonOf(err));
+      if (btn) { btn.disabled = false; btn.textContent = '다시 시도'; }
+    }
+  }
+
+  function initHub() {
+    el.hub = $('#hub');
+    el.hubBadge = $('#hubBadge');
+    el.hubCountPill = $('#hubCountPill');
+    el.hubDrop = $('#hubDrop');
+    el.hubFileInput = $('#hubFileInput');
+    el.hubPasteName = $('#hubPasteName');
+    el.hubPasteText = $('#hubPasteText');
+    el.hubPasteAdd = $('#hubPasteAdd');
+    el.hubSearch = $('#hubSearch');
+    el.hubList = $('#hubList');
+    el.hubListCount = $('#hubListCount');
+    el.hubEmpty = $('#hubEmpty');
+    el.hubDoc = $('#hubDoc');
+    el.hubDocEmpty = $('#hubDocEmpty');
+    el.hubDocBody = $('#hubDocBody');
+    el.hubDocName = $('#hubDocName');
+    el.hubDocMeta = $('#hubDocMeta');
+    el.hubDocDelete = $('#hubDocDelete');
+    el.hubToMeetingBtn = $('#hubToMeetingBtn');
+    el.hubCopyPasteBtn = $('#hubCopyPasteBtn');
+    el.hubAiBtn = $('#hubAiBtn');
+    el.hubAiOut = $('#hubAiOut');
+    el.hubPreview = $('#hubPreview');
+    el.driveStatus = $('#driveStatus');
+    el.driveClientId = $('#driveClientId');
+    el.driveSaveBtn = $('#driveSaveBtn');
+    el.driveConnectBtn = $('#driveConnectBtn');
+    el.driveRefreshBtn = $('#driveRefreshBtn');
+    el.driveList = $('#driveList');
+    el.driveGuideBtn = $('#driveGuideBtn');
+    el.driveModal = $('#driveModal');
+
+    hubDocs = readHubDocs();
+    try { hubActiveId = localStorage.getItem(HUB_ACTIVE_KEY) || ''; } catch (e) { hubActiveId = ''; }
+    if (!hubActiveDoc()) hubActiveId = hubDocs.length ? hubDocs[0].id : '';
+    if (el.driveClientId) el.driveClientId.value = driveReadClientId();
+
+    if (el.hubDrop && el.hubFileInput) {
+      el.hubDrop.addEventListener('click', function () { el.hubFileInput.click(); });
+      el.hubDrop.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.hubFileInput.click(); }
+      });
+      el.hubFileInput.addEventListener('change', function () {
+        var files = el.hubFileInput.files;
+        hubLoadFiles(files).then(function () { try { el.hubFileInput.value = ''; } catch (e) {} });
+      });
+    }
+    if (el.hub) {
+      ['dragenter', 'dragover'].forEach(function (ev) {
+        el.hub.addEventListener(ev, function (e) {
+          e.preventDefault();
+          if (el.hubDrop) el.hubDrop.classList.add('is-over');
+        });
+      });
+      el.hub.addEventListener('dragleave', function (e) {
+        if (!e.relatedTarget || !el.hub.contains(e.relatedTarget)) {
+          if (el.hubDrop) el.hubDrop.classList.remove('is-over');
+        }
+      });
+      el.hub.addEventListener('drop', function (e) {
+        e.preventDefault();
+        if (el.hubDrop) el.hubDrop.classList.remove('is-over');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) hubLoadFiles(e.dataTransfer.files);
+      });
+    }
+    if (el.hubPasteAdd) el.hubPasteAdd.addEventListener('click', hubAddPaste);
+    if (el.hubList) {
+      el.hubList.addEventListener('click', function (e) {
+        var del = e.target.closest('[data-hub-del]');
+        if (del) { e.stopPropagation(); hubDelete(del.getAttribute('data-hub-del')); return; }
+        var it = e.target.closest('[data-hub-id]');
+        if (it) hubSelect(it.getAttribute('data-hub-id'));
+      });
+    }
+    if (el.hubSearch) {
+      el.hubSearch.addEventListener('input', function () { renderHubList(); renderHubDoc(); });
+    }
+    if (el.hubDocDelete) {
+      el.hubDocDelete.addEventListener('click', function () {
+        var doc = hubActiveDoc();
+        if (doc) hubDelete(doc.id);
+      });
+    }
+    if (el.hubToMeetingBtn) el.hubToMeetingBtn.addEventListener('click', hubSendToMeeting);
+    if (el.hubCopyPasteBtn) el.hubCopyPasteBtn.addEventListener('click', function () { hubCopyDelivery(el.hubCopyPasteBtn); });
+    if (el.hubAiBtn) el.hubAiBtn.addEventListener('click', hubAiCheck);
+
+    if (el.driveSaveBtn) {
+      el.driveSaveBtn.addEventListener('click', function () {
+        var cid = String(el.driveClientId.value || '').trim();
+        driveWriteClientId(cid);
+        driveClient = null;
+        driveClientIdInUse = '';
+        toast(cid ? 'Google OAuth Client ID를 이 브라우저에 저장했어요' : 'Client ID를 비웠어요');
+      });
+    }
+    if (el.driveClientId) {
+      el.driveClientId.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); if (el.driveSaveBtn) el.driveSaveBtn.click(); }
+      });
+    }
+    if (el.driveConnectBtn) el.driveConnectBtn.addEventListener('click', driveConnect);
+    if (el.driveRefreshBtn) {
+      el.driveRefreshBtn.addEventListener('click', function () {
+        if (!driveToken || driveTokenExp <= Date.now()) {
+          driveToken = '';
+          driveSetStatus('드라이브 연결이 만료됐어요. ‘드라이브 연결’을 다시 눌러 주세요.', 'fail');
+          return;
+        }
+        driveListFiles();
+      });
+    }
+    if (el.driveGuideBtn) el.driveGuideBtn.addEventListener('click', function () { openModal(el.driveModal); });
+    if (el.driveList) {
+      el.driveList.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-drive-import]');
+        if (btn) driveImport(btn.getAttribute('data-drive-import'), btn);
+      });
+    }
+
+    renderHub();
+  }
+
   function init() {
     el.setup = $('#setup');
     el.topicForm = $('#topicForm');
@@ -3828,6 +4647,7 @@
     initDesk();
     initVigil();
     initArchive();
+    initHub();
 
     renderPeople();
     EMPTY_HTML = el.thread.innerHTML;

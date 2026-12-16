@@ -14,6 +14,8 @@
 - 🔌 **내 API 키(BYO)** — OpenAI(`sk-…`)·Gemini(`AIza…`) 키를 넣으면 그 자리에서 실제 모델이 발언 (키가 없거나 실패하면 시뮬레이터로 자동 폴백)
 - 📡 **VIGIL 상황판** — 이번 세션의 실행 상태·실제 호출 수·폴백을 실시간 표시 (연습용 보드는 `샘플` 표시)
 - 🗂 **ARCHIVE 기록실** — 회의를 마치면 회의록이 자동 보관되고, 거기서 바로 다시 열람
+- 📄 **문서·보고서 허브(HUB)** — `.md` `.txt` `.json` `.csv` `.html` `.log` 파일을 끌어다 놓거나 여러 개 한 번에 불러와 미리보기·검색·보관(`localStorage`)하고, ① 1클릭 **회의실 안건으로 보내기**(5인 AI가 그 문서를 교차 검수) ② **챗지피티/코덱스 전달용 복붙 포맷** 복사 ③ **AI 3줄 요약 / 리스크 체크**(연결된 OpenAI/Gemini 키 호출, 키가 없으면 로컬 간이 분석)
+- ☁️ **Google Drive 불러오기** — Google Identity Services(내 OAuth Client ID, 1회 설정)로 읽기 전용 최근 문서·마크다운·텍스트·Google Docs를 목록에서 허브로 바로 가져오기 (Client ID가 없어도 동기화 폴더에서 드래그&드롭 가능)
 
 ## 주소
 
@@ -64,7 +66,7 @@ manifest.webmanifest  홈 화면 추가용 매니페스트
 상단 **API 연결** 버튼에서 키를 넣습니다.
 
 - **OpenAI** `sk-…` → 챗GPT 역할이 `POST https://api.openai.com/v1/chat/completions` 를 직접 호출
-- **Gemini** `AIza…` → 제미나이(및 지정 시 릴라·뮤즈·루나)가 `POST https://generativelanguage.googleapis.com/v1beta/models/{모델}:generateContent` 를 직접 호출
+- **Gemini** `AIza…` 또는 `AQ.…` → 제미나이(및 지정 시 릴라·뮤즈·루나)가 `POST https://generativelanguage.googleapis.com/v1beta/models/{모델}:generateContent` 를 직접 호출
 - 키 1개만 있어도 됩니다. 연결된 키가 있는 AI는 실제 모델로, 나머지는 연결된 다른 키나 시뮬레이터로 자연스럽게 이어집니다.
 - **AI별 엔진**에서 다섯 명 각각을 `자동 / OpenAI / Gemini / 시뮬레이터` 중에서 고를 수 있습니다.
 - **연결 테스트**는 모델 목록을 짧게 조회해 키와 모델 이름이 맞는지 확인합니다.
@@ -78,6 +80,19 @@ manifest.webmanifest  홈 화면 추가용 매니페스트
 
 - **VIGIL 상황판**의 `LIVE SESSION` 은 이 브라우저에서 실제로 돌린 회의의 상태·진행률·실제 호출 수(OpenAI/Gemini)·시뮬레이터 수·폴백 수를 보여 줍니다. 아래 유닛 보드의 수치는 연습용 예시라 `샘플` 배지가 붙고, 편집하면 내 값으로 바뀝니다.
 - **ARCHIVE 기록실**은 회의가 끝날 때마다 그 회의록을 `회의록` 기록으로 자동 보관합니다. `회의록 열기`로 다시 보고, 상태 변경·삭제도 됩니다.
+
+## 문서·보고서 허브 (HUB) · Google Drive
+
+상단 **📄 문서 허브 HUB** 탭에서 문서를 모아 5인 회의·챗지피티/코덱스 전달·AI 요약으로 바로 잇습니다.
+
+- 파일 선택 또는 드래그&드롭(여러 파일 동시 가능): `.md` `.markdown` `.txt` `.json` `.csv` `.tsv` `.html` `.log`. 직접 붙여넣기 입력도 됩니다.
+- 보관한 문서는 최근 15개까지 브라우저 `localStorage`(`lila-hub-docs-v1`)에만 저장되고, 목록 검색·내용 검색(미리보기 하이라이트)이 됩니다. 아주 긴 문서는 앞 120,000자만 보관합니다.
+- 문서를 고르면 1클릭 작업 3가지 —
+  1. **🎯 회의실 안건으로 보내기** — 문서를 첨부 안건으로 5인 회의를 시작합니다. 실제 API 회의에서는 다섯 명의 프롬프트에 문서 발췌(앞 4,200자)가 붙어 문서를 근거로 교차 검수합니다.
+  2. **📋 챗지피티/코덱스 전달용 복사** — 문서명·형식·출처·AI 요약(있으면)·원문(최대 12,000자)·요청문을 한 번에 복사합니다.
+  3. **✨ AI 3줄 요약 / 리스크 체크** — 연결된 OpenAI(우선) 또는 Gemini 키로 요약·리스크·확인 필요를 받아 문서에 저장합니다. 키가 없으면 로컬 간이 분석으로 대신합니다.
+- **Google Drive에서 불러오기** — `1회 설정 가이드`대로 Google Cloud에서 OAuth 클라이언트 ID(웹 애플리케이션, 승인된 자바스크립트 원본 `https://hongyangkyu-sys.github.io`)를 만들어 붙여넣으면, Google Identity Services 토큰 클라이언트로 읽기 전용(`drive.readonly`) 연결 후 최근 문서·마크다운·텍스트·Google Docs(텍스트 내보내기)를 목록에서 허브로 가져옵니다. Client ID는 `lila-drive-client-v1`에 저장하고 액세스 토큰은 메모리에만 둡니다.
+- Client ID가 없어도 PC의 Google Drive 동기화 폴더(예: `F:\내 드라이브`)에서 파일을 끌어다 놓으면 바로 열립니다.
 
 ## 동작 방식
 
