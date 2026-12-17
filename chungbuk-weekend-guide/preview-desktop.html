@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>desktop preview</title>
+<style>
+  html,body{margin:0;padding:0;background:#0d201a;}
+  iframe{display:block;width:1440px;height:1400px;border:0;margin:0;}
+</style>
+</head>
+<body>
+<iframe id="m" src="index.html" title="desktop preview"></iframe>
+<script>
+  var f = document.getElementById('m');
+  f.addEventListener('load', function(){
+    try{
+      var d = f.contentDocument;
+      f.style.height = Math.max(d.documentElement.scrollHeight, d.body.scrollHeight) + 'px';
+    }catch(e){}
+  });
+</script>
+</body>
+</html>
