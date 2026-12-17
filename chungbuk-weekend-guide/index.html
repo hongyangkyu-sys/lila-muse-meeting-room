@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>충북 주말 나들이 | 12월 19일(토) – 12월 20일(일)</title>
+<meta name="description" content="2026년 12월 19일 토요일부터 20일 일요일까지, 진천과 청주에서 실제로 열리는 주말 나들이 코스 4곳. 날씨·운영시간·입장료·주차까지 한 번에 확인하세요.">
+<meta property="og:title" content="충북 주말 나들이 | 12월 19일(토) – 12월 20일(일)">
+<meta property="og:description" content="진천·청주 주말 나들이 코스 4곳의 실제 운영시간과 날씨를 한 화면에 정리했어요.">
+<meta property="og:image" content="https://hongyangkyu-sys.github.io/lila-muse-meeting-room/chungbuk-weekend-guide/assets/hero.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --green-900:#122a23;
+    --green-800:#17332b;
+    --green-700:#1e4034;
+    --green-600:#2a5744;
+    --cream:#f7f3ea;
+    --cream-2:#f0e9da;
+    --ink:#22302a;
+    --ink-soft:#5b6a62;
+    --orange:#e85a2a;
+    --orange-soft:#f3a07c;
+    --line:rgba(23,51,43,.12);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    background:var(--green-800);
+    color:var(--cream);
+    font-family:"Noto Sans KR","Pretendard","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;
+    font-size:16px;
+    line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:980px;margin:0 auto;padding:0 18px 64px}
+  a{color:inherit}
+
+  /* ---------- hero ---------- */
+  .hero{
+    position:relative;
+    background:var(--green-900);
+    overflow:hidden;
+  }
+  .hero__img{
+    position:relative;
+    aspect-ratio:1493/640;
+    min-height:210px;
+    background-image:linear-gradient(180deg,rgba(18,42,35,.18) 0%,rgba(18,42,35,.30) 45%,rgba(18,42,35,.86) 100%),url("assets/hero.jpg");
+    background-size:cover;
+    background-position:center 42%;
+    display:flex;
+    align-items:flex-end;
+  }
+  .hero__inner{
+    width:100%;
+    max-width:980px;
+    margin:0 auto;
+    padding:24px 22px 22px;
+    text-shadow:0 2px 18px rgba(9,24,19,.55);
+  }
+  .eyebrow{
+    display:inline-block;
+    margin:0 0 10px;
+    font-size:14px;
+    letter-spacing:.14em;
+    font-weight:700;
+    color:#ffe9dc;
+  }
+  .hero h1{
+    margin:0;
+    font-family:"Gowun Batang","Nanum Myeongjo",serif;
+    font-weight:700;
+    font-size:clamp(1.7rem,6.2vw,3.1rem);
+    line-height:1.28;
+    letter-spacing:-.01em;
+    color:#fdfaf3;
+  }
+  .hero__sub{
+    margin:12px 0 0;
+    font-size:clamp(.9rem,3.2vw,1.05rem);
+    color:#e9e2d2;
+    font-weight:500;
+  }
+
+  /* ---------- meta bar ---------- */
+  .meta{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:14px;
+    flex-wrap:wrap;
+    padding:22px 0 8px;
+  }
+  .meta__stamp{font-size:14.5px;color:#cfd8ce;line-height:1.5}
+  .meta__stamp b{color:#fff;font-weight:700}
+  .btn-refresh{
+    appearance:none;
+    border:0;
+    background:var(--orange);
+    color:#fff;
+    font-family:inherit;
+    font-size:15px;
+    font-weight:700;
+    padding:12px 24px;
+    border-radius:999px;
+    cursor:pointer;
+    box-shadow:0 8px 20px rgba(232,90,42,.28);
+    transition:transform .15s ease, box-shadow .15s ease;
+  }
+  .btn-refresh:hover{transform:translateY(-1px);box-shadow:0 10px 24px rgba(232,90,42,.36)}
+  .btn-refresh:active{transform:translateY(0)}
+
+  /* ---------- section head ---------- */
+  .sec{margin-top:26px}
+  .sec__title{
+    display:flex;
+    align-items:baseline;
+    gap:10px;
+    margin:0 0 14px;
+    font-size:19px;
+    font-weight:800;
+    color:#fdfaf3;
+  }
+  .sec__title span{
+    font-size:13px;
+    font-weight:500;
+    color:#a9bdb2;
+    letter-spacing:.02em;
+  }
+
+  /* ---------- weather ---------- */
+  .weather-grid{display:grid;gap:16px;grid-template-columns:1fr}
+  @media(min-width:720px){.weather-grid{grid-template-columns:1fr 1fr}}
+  .wcard{
+    background:var(--cream);
+    color:var(--ink);
+    border-radius:var(--radius);
+    padding:24px 24px 22px;
+    box-shadow:0 12px 30px rgba(8,22,17,.28);
+  }
+  .wcard__top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+  .wcard__day{margin:0;font-family:"Gowun Batang",serif;font-size:23px;font-weight:700;color:var(--green-800)}
+  .wcard__date{margin:2px 0 0;font-size:14px;color:var(--ink-soft);font-weight:500}
+  .wcard__icon{width:54px;height:54px;flex:none;color:var(--green-700)}
+  .wcard__temp{
+    display:flex;
+    align-items:baseline;
+    gap:8px;
+    margin:14px 0 6px;
+    color:var(--green-900);
+    font-weight:900;
+    letter-spacing:-.02em;
+  }
+  .wcard__temp .hi{font-size:50px;line-height:1}
+  .wcard__temp .lo{font-size:26px;color:#7d8b83;font-weight:700}
+  .wcard__cond{margin:0;font-size:15.5px;color:var(--ink-soft)}
+  .wcard__cond b{color:var(--ink);font-weight:700}
+  .wcard__tip{
+    margin:16px 0 0;
+    padding:14px 16px;
+    background:var(--cream-2);
+    border-radius:14px;
+    font-size:15px;
+    line-height:1.6;
+    color:#3b4a42;
+  }
+  .wcard__tip b{color:var(--green-800)}
+  .wcard__place{
+    margin:14px 0 0;
+    font-size:13.5px;
+    color:var(--ink-soft);
+    border-top:1px solid var(--line);
+    padding-top:12px;
+    line-height:1.6;
+  }
+  .wcard__place b{color:var(--green-700)}
+
+  /* ---------- filters ---------- */
+  .filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+  .chip{
+    appearance:none;
+    font-family:inherit;
+    font-size:14.5px;
+    font-weight:600;
+    padding:9px 17px;
+    border-radius:999px;
+    border:1px solid rgba(247,243,234,.26);
+    background:transparent;
+    color:#dfe7df;
+    cursor:pointer;
+    transition:all .15s ease;
+  }
+  .chip:hover{border-color:rgba(247,243,234,.5)}
+  .chip[aria-pressed="true"]{
+    background:var(--orange);
+    border-color:var(--orange);
+    color:#fff;
+    box-shadow:0 6px 16px rgba(232,90,42,.3);
+  }
+  .filters__label{font-size:13px;color:#8fa79b;align-self:center;margin-right:2px;letter-spacing:.04em}
+  .filters + .filters{margin-top:-6px}
+  .count{font-size:13.5px;color:#a9bdb2;margin:0 0 14px}
+
+  /* ---------- course cards ---------- */
+  .courses{display:grid;gap:16px;grid-template-columns:1fr}
+  @media(min-width:760px){.courses{grid-template-columns:1fr 1fr}}
+  .course{
+    background:var(--cream);
+    color:var(--ink);
+    border-radius:var(--radius);
+    padding:22px 22px 20px;
+    box-shadow:0 12px 30px rgba(8,22,17,.26);
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .course[hidden]{display:none}
+  .course__badges{display:flex;gap:7px;flex-wrap:wrap}
+  .badge{
+    font-size:12.5px;
+    font-weight:700;
+    padding:5px 11px;
+    border-radius:999px;
+    letter-spacing:.01em;
+  }
+  .badge--in{background:#e5eee7;color:#245a41}
+  .badge--out{background:#fbe4d8;color:#a8410f}
+  .badge--area{background:#eee7d6;color:#6b5a2e}
+  .course h3{
+    margin:0;
+    font-family:"Gowun Batang",serif;
+    font-size:22px;
+    font-weight:700;
+    line-height:1.35;
+    color:var(--green-800);
+  }
+  .course h3 small{display:block;font-family:inherit;font-size:13.5px;font-weight:500;color:var(--ink-soft);margin-top:4px;letter-spacing:0}
+  .facts{margin:0;display:grid;gap:8px}
+  .facts div{display:grid;grid-template-columns:72px 1fr;gap:10px;font-size:14.5px;line-height:1.55}
+  .facts dt{color:#7b8a82;font-weight:600}
+  .facts dd{margin:0;color:#31413a}
+  .course__tip{
+    margin:0;
+    font-size:14.5px;
+    line-height:1.62;
+    color:#3c4b43;
+    background:var(--cream-2);
+    border-radius:14px;
+    padding:13px 15px;
+  }
+  .course__tip b{color:var(--green-800)}
+  .course__links{display:flex;gap:10px;flex-wrap:wrap;margin-top:auto;padding-top:4px}
+  .link-btn{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    text-decoration:none;
+    font-size:14px;
+    font-weight:700;
+    padding:10px 16px;
+    border-radius:999px;
+    border:1px solid rgba(23,51,43,.18);
+    color:var(--green-800);
+    background:#fffdf8;
+    transition:all .15s ease;
+  }
+  .link-btn:hover{border-color:var(--green-700);background:#fff}
+  .link-btn--accent{background:var(--green-800);color:#f7f3ea;border-color:var(--green-800)}
+  .link-btn--accent:hover{background:var(--green-700)}
+
+  /* ---------- plan strip ---------- */
+  .plan{
+    background:linear-gradient(180deg,var(--green-700),var(--green-800));
+    border:1px solid rgba(247,243,234,.16);
+    border-radius:var(--radius);
+    padding:24px;
+    margin-top:16px;
+  }
+  .plan h3{margin:0 0 12px;font-family:"Gowun Batang",serif;font-size:20px;color:#fdfaf3}
+  .plan ol{margin:0;padding-left:20px;color:#dfe7df;font-size:15px;line-height:1.75}
+  .plan li{margin-bottom:10px}
+  .plan li b{color:#fff}
+  .plan p.note{margin:14px 0 0;font-size:13.5px;color:#a9bdb2}
+
+  /* ---------- footer ---------- */
+  .foot{
+    margin-top:34px;
+    border-top:1px solid rgba(247,243,234,.16);
+    padding-top:22px;
+    font-size:13.5px;
+    line-height:1.75;
+    color:#a9bdb2;
+  }
+  .foot b{color:#e8eee7;font-weight:700}
+  .foot a{color:#cfe1d6}
+  .foot ul{margin:8px 0 0;padding-left:18px}
+  .foot li{margin-bottom:4px}
+  .foot .src{margin-top:16px;font-size:12.5px;color:#8ba396}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero__img">
+    <div class="hero__inner">
+      <p class="eyebrow">충북 주말 나들이</p>
+      <h1>12월 19일 토요일 —<br>12월 20일 일요일</h1>
+      <p class="hero__sub">진천 · 청주, 이번 주말에 실제로 문을 여는 곳만 골랐어요</p>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="meta">
+    <div class="meta__stamp">
+      후보 정리: <b>12월 17일 오후 12:52 기준</b><br>
+      날씨는 Apple Weather, 운영 정보는 각 기관 공식 안내로 확인했어요
+    </div>
+    <button class="btn-refresh" onclick="location.reload()">새로고침</button>
+  </div>
+
+  <section class="sec" aria-labelledby="weather-title">
+    <h2 class="sec__title" id="weather-title">이번 주말 날씨 <span>진천 덕산읍 · 청주 기준</span></h2>
+    <div class="weather-grid">
+
+      <article class="wcard">
+        <div class="wcard__top">
+          <div>
+            <p class="wcard__day">토요일</p>
+            <p class="wcard__date">12월 19일 · 흐림</p>
+          </div>
+          <svg class="wcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M17.5 19a4.5 4.5 0 0 0 .3-8.99A6 6 0 0 0 6.2 11.2 3.9 3.9 0 0 0 7 19h10.5Z"/>
+          </svg>
+        </div>
+        <div class="wcard__temp"><span class="hi">1°</span><span class="lo">/ -4°</span></div>
+        <p class="wcard__cond">종일 흐림 · 강수확률 <b>0%</b> · 바람 약함</p>
+        <p class="wcard__tip"><b>낮에도 0~1°C</b>라 종일 쌀쌀해요. 해가 있는 12시~16시에 짧게 산책하고, 나머지는 실내 동선으로 잡는 게 좋아요.</p>
+        <p class="wcard__place">진천 덕산읍 <b>1° / -4°</b> · 청주 <b>1° / -4°</b> · 일출 07:37 · 일몰 17:16</p>
+      </article>
+
+      <article class="wcard">
+        <div class="wcard__top">
+          <div>
+            <p class="wcard__day">일요일</p>
+            <p class="wcard__date">12월 20일 · 진눈깨비</p>
+          </div>
+          <svg class="wcard__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M17.5 15a4.5 4.5 0 0 0 .3-8.99A6 6 0 0 0 6.2 7.2 3.9 3.9 0 0 0 7 15h10.5Z"/>
+            <path d="M8 18.5v2M12 18v2.5M16 18.5v2"/>
+          </svg>
+        </div>
+        <div class="wcard__temp"><span class="hi">3°</span><span class="lo">/ -4°</span></div>
+        <p class="wcard__cond">진눈깨비 가능 · 강수확률 <b>51~54%</b></p>
+        <p class="wcard__tip"><b>오후에 눈발</b>이 흩날릴 수 있어요. 실내 코스를 먼저 두고, 산책은 눈이 그친 틈에 30~40분 정도로 짧게 다녀오세요.</p>
+        <p class="wcard__place">진천 덕산읍 <b>3° / -4°</b> · 청주 <b>3° / -4°</b> · 일출 07:38 · 일몰 17:16</p>
+      </article>
+
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="course-title">
+    <h2 class="sec__title" id="course-title">추천 코스 4곳 <span>실내 2 · 야외 2</span></h2>
+
+    <div class="filters" role="group" aria-label="실내·야외 필터">
+      <span class="filters__label">구분</span>
+      <button class="chip" data-filter="type" data-value="all" aria-pressed="true">전체</button>
+      <button class="chip" data-filter="type" data-value="in" aria-pressed="false">실내</button>
+      <button class="chip" data-filter="type" data-value="out" aria-pressed="false">야외</button>
+    </div>
+    <div class="filters" role="group" aria-label="지역 필터">
+      <span class="filters__label">지역</span>
+      <button class="chip" data-filter="area" data-value="all" aria-pressed="true">전체</button>
+      <button class="chip" data-filter="area" data-value="jincheon" aria-pressed="false">진천</button>
+      <button class="chip" data-filter="area" data-value="cheongju" aria-pressed="false">청주</button>
+    </div>
+    <p class="count" id="count">4곳을 보여 드려요</p>
+
+    <div class="courses" id="courses">
+
+      <article class="course" data-type="out" data-area="jincheon">
+        <div class="course__badges">
+          <span class="badge badge--out">야외</span>
+          <span class="badge badge--area">진천 · 초평호</span>
+        </div>
+        <h3>진천 농다리 &amp; 초평호 하늘다리<small>붉은 돌다리 건너 호수 산책로로 이어지는 40분 코스</small></h3>
+        <dl class="facts">
+          <div><dt>운영</dt><dd>상시 개방 (비·눈·강풍 특보 시 통제)</dd></div>
+          <div><dt>입장료</dt><dd>무료 · 미르309 출렁다리도 무료</dd></div>
+          <div><dt>주차</dt><dd>농다리 주차장(유료) · 승용 4,000원 정액, 진천군 등록 차량은 면제</dd></div>
+          <div><dt>거리</dt><dd>다리 왕복 40분~1시간 · 하늘다리까지 왕복 약 4.5km</dd></div>
+        </dl>
+        <p class="course__tip"><b>미르309 출렁다리는 11~2월 09:00~17:00, 입장 마감 16:30</b>이에요. 해가 짧으니 15시 전에 들어가고, 상판석이 얼면 미끄러우니 장갑과 미끄럼 방지 신발을 챙기세요.</p>
+        <div class="course__links">
+          <a class="link-btn link-btn--accent" href="https://map.naver.com/p/search/%EC%A7%84%EC%B2%9C%20%EB%86%8D%EB%8B%A4%EB%A6%AC" target="_blank" rel="noopener">네이버지도</a>
+          <a class="link-btn" href="https://map.naver.com/p/search/%EC%B4%88%ED%8F%89%ED%98%B8%20%ED%95%98%EB%8A%98%EB%8B%A4%EB%A6%AC" target="_blank" rel="noopener">하늘다리 위치</a>
+        </div>
+      </article>
+
+      <article class="course" data-type="in" data-area="jincheon">
+        <div class="course__badges">
+          <span class="badge badge--in">실내</span>
+          <span class="badge badge--area">진천 · 진천읍</span>
+        </div>
+        <h3>진천 종박물관<small>우리 종의 소리와 문양을 보는 국내 유일 종 전문 박물관</small></h3>
+        <dl class="facts">
+          <div><dt>운영</dt><dd>화~일 10:00~18:00 (입장 마감 17:00)</dd></div>
+          <div><dt>휴관</dt><dd>매주 월요일 · 1월 1일 · 설·추석 당일</dd></div>
+          <div><dt>관람료</dt><dd>성인 2,000원 · 청소년·어린이 1,000원 (진천군민 무료, 증빙 필요)</dd></div>
+          <div><dt>주차</dt><dd>역사테마공원 주차장 무료</dd></div>
+        </dl>
+        <p class="course__tip"><b>표 한 장으로 옆 생거판화미술관까지</b> 볼 수 있어요. 겨울에는 실내 전시만으로 1시간~1시간 30분이 알맞고, 토요일 오후에는 사람이 몰리니 오전에 들르는 편이 편해요.</p>
+        <div class="course__links">
+          <a class="link-btn link-btn--accent" href="https://map.naver.com/p/search/%EC%A7%84%EC%B2%9C%EC%A2%85%EB%B0%95%EB%AC%BC%EA%B4%80" target="_blank" rel="noopener">네이버지도</a>
+          <a class="link-btn" href="https://www.jincheon.go.kr/" target="_blank" rel="noopener">진천군 문화관광</a>
+        </div>
+      </article>
+
+      <article class="course" data-type="in" data-area="cheongju">
+        <div class="course__badges">
+          <span class="badge badge--in">실내</span>
+          <span class="badge badge--area">청주 · 문화제조창</span>
+        </div>
+        <h3>국립현대미술관 청주<small>연초제조창을 고친 개방형 수장고, 1~4층은 무료</small></h3>
+        <dl class="facts">
+          <div><dt>운영</dt><dd>화~일 10:00~18:00 (입장 마감 17:00)</dd></div>
+          <div><dt>휴관</dt><dd>매주 월요일 · 1월 1일</dd></div>
+          <div><dt>관람료</dt><dd>1~4층 수장고 무료 · 5층 기획전 2,000원</dd></div>
+          <div><dt>주차</dt><dd>문화제조창 C통합주차장(덕벌로 30) 최초 2시간 무료, 카드 결제만</dd></div>
+        </dl>
+        <p class="course__tip"><b>무료인 수장고만 봐도 1시간은 넉넉</b>해요. 같은 건물 문화제조창에 카페와 서점이 있어 눈이 오는 날 실내 하루 코스로 묶기 좋아요. 전시 교체 기간은 공식 홈페이지에서 확인하세요.</p>
+        <div class="course__links">
+          <a class="link-btn link-btn--accent" href="https://map.naver.com/p/search/%EA%B5%AD%EB%A6%BD%ED%98%84%EB%8C%80%EB%AF%B8%EC%88%A0%EA%B4%80%20%EC%B2%AD%EC%A3%BC" target="_blank" rel="noopener">네이버지도</a>
+          <a class="link-btn" href="https://www.mmca.go.kr/visitingInfo/cheongjuInfo.do" target="_blank" rel="noopener">관람 안내</a>
+        </div>
+      </article>
+
+      <article class="course" data-type="out" data-area="cheongju">
+        <div class="course__badges">
+          <span class="badge badge--out">야외</span>
+          <span class="badge badge--area">청주 · 상당구</span>
+        </div>
+        <h3>청주 상당산성<small>성곽 둘레 4.2km, 성안마을까지 걷는 겨울 성곽길</small></h3>
+        <dl class="facts">
+          <div><dt>운영</dt><dd>상시 개방 · 연중무휴</dd></div>
+          <div><dt>입장료</dt><dd>무료</dd></div>
+          <div><dt>주차</dt><dd>남문 소형 주차장 등 성곽 둘레 공영주차장 무료 (남문 82면)</dd></div>
+          <div><dt>소요</dt><dd>성곽 한 바퀴 약 1시간 30분 · 성안마을 카페·식당 이용 가능</dd></div>
+        </dl>
+        <p class="course__tip"><b>바람이 세면 체감온도가 뚝 떨어져요.</b> 성곽 전체를 돌기보다 남문에서 성안마을까지 30~40분만 걷고 따뜻한 국밥이나 차로 마무리하는 짧은 코스를 권해요.</p>
+        <div class="course__links">
+          <a class="link-btn link-btn--accent" href="https://map.naver.com/p/search/%EC%B2%AD%EC%A3%BC%20%EC%83%81%EB%8B%B9%EC%82%B0%EC%84%B1" target="_blank" rel="noopener">네이버지도</a>
+          <a class="link-btn" href="https://www.cheongju.go.kr/tour/index.do" target="_blank" rel="noopener">청주 문화관광</a>
+        </div>
+      </article>
+
+    </div>
+
+    <div class="plan">
+      <h3>이렇게 묶으면 딱 좋아요</h3>
+      <ol>
+        <li><b>토요일 오전</b> — 진천 종박물관(실내, 10시 개관) → 점심 → <b>오후 2시</b> 농다리·하늘다리 짧은 산책(16시 전 철수)</li>
+        <li><b>일요일</b> — 국립현대미술관 청주(무료 수장고) → 문화제조창 카페 → 눈이 그치면 상당산성 30분 산책</li>
+      </ol>
+      <p class="note">일요일 오후 눈발 예보가 있어요. 산책은 마지막 순서로 두고, 길이 얼었으면 과감히 실내만 도세요.</p>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <p><b>기준일 2026년 12월 17일</b> · 날씨는 Apple Weather(12:52 조회), 운영시간·요금은 각 기관 공식 안내와 공공데이터로 확인했어요. 미세먼지는 조회 시점에 예보가 제공되지 않아 표기하지 않았으니, 당일 에어코리아에서 한 번 더 확인해 주세요.</p>
+    <p>현장 사정으로 임시 휴관·통제가 생길 수 있어요. 출발 전에 각 기관 홈페이지나 전화로 확인하는 게 안전해요.</p>
+    <ul>
+      <li>진천군 문화관광 · 진천종박물관 안내 (043-539-3847)</li>
+      <li>국립현대미술관 청주 관람 안내 (043-261-1400)</li>
+      <li>청주시 관광 안내 (043-201-0202)</li>
+    </ul>
+    <p class="src">사진: 직접 생성한 일러스트 · 지도 링크: 네이버지도 검색</p>
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  var state = {type:'all', area:'all'};
+  var chips = document.querySelectorAll('.chip');
+  var cards = Array.prototype.slice.call(document.querySelectorAll('.course'));
+  var countEl = document.getElementById('count');
+
+  function render(){
+    var shown = 0;
+    cards.forEach(function(card){
+      var okType = state.type === 'all' || card.dataset.type === state.type;
+      var okArea = state.area === 'all' || card.dataset.area === state.area;
+      var show = okType && okArea;
+      card.hidden = !show;
+      if(show) shown++;
+    });
+    countEl.textContent = shown ? shown + '곳을 보여 드려요' : '조건에 맞는 코스가 없어요. 필터를 바꿔 보세요.';
+  }
+
+  chips.forEach(function(chip){
+    chip.addEventListener('click', function(){
+      var key = chip.dataset.filter;
+      state[key] = chip.dataset.value;
+      chips.forEach(function(c){
+        if(c.dataset.filter === key){
+          c.setAttribute('aria-pressed', String(c.dataset.value === chip.dataset.value));
+        }
+      });
+      render();
+    });
+  });
+})();
+</script>
+</body>
+</html>

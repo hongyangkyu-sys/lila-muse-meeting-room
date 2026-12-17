@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>card-03-courses</title>
+<link rel="stylesheet" href="card.css">
+<style>
+  .band{padding:64px 72px 26px}
+  .band h1{font-size:72px}
+  .grid{
+    display:grid;grid-template-columns:1fr 1fr;gap:22px;padding:0 72px;
+  }
+  .tile{padding:30px 30px 32px;gap:14px}
+  .tile h3{font-size:34px}
+  .tile .line{font-size:23px;line-height:1.5;color:#4a594f}
+  .tile .line b{color:#122a23;font-weight:700}
+  .b-in{background:#e2ece5;color:#22593f}
+  .b-out{background:#fbe0d2;color:#a3410e}
+  .note{
+    margin:26px 72px 0;padding:26px 32px;border-radius:22px;
+    border:1px dashed rgba(247,243,234,.35);font-size:24px;line-height:1.55;color:#cfdccf;
+  }
+  .note b{color:#fff}
+  .foot-note{padding:0 72px 44px;font-size:21px}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="band">
+    <span class="band__kicker">4 COURSES</span>
+    <h1>진천 · 청주 추천 코스 4곳</h1>
+  </div>
+
+  <div class="grid">
+    <div class="tile cream">
+      <span class="tile__badge b-out">야외 · 진천</span>
+      <h3>진천 농다리<br>&amp; 초평호 하늘다리</h3>
+      <p class="line"><b>상시 개방</b> · 입장 무료<br>주차 4,000원 정액 (군민 면제)<br>미르309는 16:30 입장 마감</p>
+    </div>
+
+    <div class="tile cream">
+      <span class="tile__badge b-in">실내 · 진천</span>
+      <h3>진천 종박물관</h3>
+      <p class="line"><b>화~일 10:00~18:00</b><br>월요일 휴관 · 주차 무료<br>성인 2,000원 (군민 무료)</p>
+    </div>
+
+    <div class="tile cream">
+      <span class="tile__badge b-in">실내 · 청주</span>
+      <h3>국립현대미술관 청주</h3>
+      <p class="line"><b>화~일 10:00~18:00</b><br>월요일 휴관 · 1~4층 무료<br>주차 2시간 무료 (카드만)</p>
+    </div>
+
+    <div class="tile cream">
+      <span class="tile__badge b-out">야외 · 청주</span>
+      <h3>청주 상당산성</h3>
+      <p class="line"><b>상시 개방 · 연중무휴</b><br>입장 무료 · 주차 무료<br>성곽 한 바퀴 약 1시간 30분</p>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>토요일</b> 종박물관 → 점심 → 농다리 짧은 산책 / <b>일요일</b> 미술관 → 문화제조창 → 눈 그치면 상당산성
+  </div>
+
+  <p class="foot-note">2026. 12. 17. 기준 · 운영시간과 요금은 방문 전 공식 안내로 한 번 더 확인하세요</p>
+</div>
+</body>
+</html>

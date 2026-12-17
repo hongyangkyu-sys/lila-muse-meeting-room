@@ -1,0 +1,66 @@
+@import url("https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap");
+
+@page { size: 285.75mm 357.19mm; margin: 0; }
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{
+  width:1080px;height:1350px;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact;
+}
+body{
+  font-family:"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+  background:#17332b;color:#f7f3ea;
+  -webkit-font-smoothing:antialiased;
+}
+.card{
+  position:relative;width:1080px;height:1350px;overflow:hidden;
+  background:#17332b;
+  display:flex;flex-direction:column;
+}
+.serif{font-family:"Gowun Batang","Nanum Myeongjo",serif}
+.cream{background:#f7f3ea;color:#22302a}
+.orange{color:#e85a2a}
+
+/* header band */
+.band{
+  padding:64px 72px 40px;
+}
+.band__kicker{
+  display:inline-block;font-size:26px;font-weight:700;letter-spacing:.16em;color:#f3a07c;
+  margin-bottom:22px;
+}
+.band h1{
+  font-family:"Gowun Batang","Nanum Myeongjo",serif;
+  font-size:76px;line-height:1.24;font-weight:700;color:#fdfaf3;letter-spacing:-.01em;
+}
+.band p.sub{font-size:31px;line-height:1.55;color:#d9e2d8;margin-top:24px;font-weight:500}
+
+.foot-note{
+  margin-top:auto;padding:0 72px 56px;
+  font-size:23px;color:#9db3a6;line-height:1.6;
+}
+
+/* weather */
+.wrow{
+  border-radius:28px;padding:38px 42px;display:flex;flex-direction:column;gap:16px;
+}
+.wrow__head{display:flex;align-items:flex-start;justify-content:space-between}
+.wrow__day{font-family:"Gowun Batang",serif;font-size:44px;font-weight:700;color:#17332b}
+.wrow__date{font-size:25px;color:#6b7a72;margin-top:4px;font-weight:500}
+.wrow__temp{font-size:84px;font-weight:900;color:#122a23;letter-spacing:-.02em;line-height:1}
+.wrow__temp span{font-size:42px;color:#7d8b83;font-weight:700}
+.wrow__cond{font-size:28px;color:#4a594f;font-weight:500}
+.wrow__cond b{color:#17332b}
+.wrow__tip{
+  background:#efe8d8;border-radius:18px;padding:24px 26px;font-size:26px;line-height:1.62;color:#3c4b43;
+}
+.wrow__tip b{color:#17332b}
+
+/* course grid */
+.tile{
+  border-radius:26px;padding:30px 32px;display:flex;flex-direction:column;gap:12px;
+}
+.tile__badge{font-size:21px;font-weight:700;padding:7px 16px;border-radius:999px;align-self:flex-start}
+.tile h3{font-family:"Gowun Batang",serif;font-size:36px;line-height:1.32;font-weight:700;color:#17332b}
+.tile p{font-size:24px;line-height:1.6;color:#41504a}
+.tile p b{color:#17332b}

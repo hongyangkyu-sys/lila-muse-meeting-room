@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>card-02-weather</title>
+<link rel="stylesheet" href="card.css">
+<style>
+  .band{padding:66px 72px 30px}
+  .band h1{font-size:70px}
+  .rows{display:flex;flex-direction:column;gap:22px;padding:0 72px}
+  .wrow{padding:34px 40px;gap:14px}
+  .wrow__temp{font-size:90px}
+  .wrow__tip{font-size:25px;padding:22px 24px}
+  .wear{
+    margin:26px 72px 0;border-radius:24px;border:1px solid rgba(247,243,234,.22);
+    padding:28px 34px;background:rgba(30,64,52,.75);
+  }
+  .wear h4{font-size:24px;letter-spacing:.1em;color:#f3a07c;margin-bottom:14px;font-weight:700}
+  .wear ul{list-style:none;display:flex;flex-direction:column;gap:10px}
+  .wear li{font-size:26px;line-height:1.5;color:#e5ece4}
+  .wear li b{color:#fff}
+  .wear li::before{content:"·";color:#e85a2a;font-weight:900;margin-right:10px}
+  .foot-note{padding:0 72px 46px;font-size:22px}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="band">
+    <span class="band__kicker">이번 주말 날씨</span>
+    <h1>12월 19일(토) · 20일(일)</h1>
+  </div>
+
+  <div class="rows">
+    <div class="wrow cream">
+      <div class="wrow__head">
+        <div>
+          <p class="wrow__day">토요일</p>
+          <p class="wrow__date">12월 19일 · 흐림</p>
+        </div>
+        <div class="wrow__temp">1° <span>/ -4°</span></div>
+      </div>
+      <p class="wrow__cond">종일 흐림 · 강수확률 <b>0%</b></p>
+      <p class="wrow__tip">낮에도 <b>0~1°C</b>라 종일 쌀쌀해요. 해가 있는 <b>12시~16시</b>에 짧게 산책하고, 나머지는 실내 동선으로 잡으세요.</p>
+    </div>
+
+    <div class="wrow cream">
+      <div class="wrow__head">
+        <div>
+          <p class="wrow__day">일요일</p>
+          <p class="wrow__date">12월 20일 · 진눈깨비</p>
+        </div>
+        <div class="wrow__temp">3° <span>/ -4°</span></div>
+      </div>
+      <p class="wrow__cond">진눈깨비 가능 · 강수확률 <b>51~54%</b></p>
+      <p class="wrow__tip"><b>오후에 눈발</b>이 흩날릴 수 있어요. 실내 코스를 먼저 두고, 산책은 눈이 그친 틈에 <b>30~40분</b>만 다녀오세요.</p>
+    </div>
+  </div>
+
+  <div class="wear">
+    <h4>옷차림 &amp; 나들이 전략</h4>
+    <ul>
+      <li>패딩 · 목도리 · 장갑, <b>미끄럼 방지 신발</b>은 필수</li>
+      <li>토요일은 짧은 야외 + 긴 실내, 일요일은 <b>실내 먼저</b></li>
+      <li>돌다리 상판석은 얼면 미끄러워요 — 발밑을 보고 천천히</li>
+    </ul>
+  </div>
+
+  <p class="foot-note">진천 덕산읍 · 청주 기준 · Apple Weather 2026. 12. 17. 12:52 조회 · 미세먼지는 당일 에어코리아 확인</p>
+</div>
+</body>
+</html>

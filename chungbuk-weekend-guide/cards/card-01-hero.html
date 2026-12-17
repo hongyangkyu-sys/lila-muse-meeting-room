@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>card-01-hero</title>
+<link rel="stylesheet" href="card.css">
+<style>
+  .card{
+    background-image:
+      linear-gradient(180deg,rgba(9,24,19,.55) 0%,rgba(12,30,24,.20) 30%,rgba(12,30,24,.55) 62%,rgba(10,26,21,.95) 100%),
+      url("../assets/hero.jpg");
+    background-size:cover;
+    background-position:center 40%;
+    justify-content:flex-end;
+  }
+  .hero__text{padding:0 76px 84px}
+  .hero__kicker{
+    font-size:29px;font-weight:700;letter-spacing:.18em;color:#f3a07c;margin-bottom:22px;
+  }
+  .hero__text h1{
+    font-family:"Gowun Batang","Nanum Myeongjo",serif;
+    font-size:96px;line-height:1.18;font-weight:700;color:#fdfaf3;letter-spacing:-.015em;
+    text-shadow:0 6px 34px rgba(6,18,14,.6);
+  }
+  .hero__sub{
+    margin-top:30px;font-size:33px;line-height:1.55;color:#eadfcd;font-weight:500;
+  }
+  .hero__line{
+    margin-top:44px;display:flex;align-items:center;gap:18px;
+  }
+  .dot{width:14px;height:14px;border-radius:50%;background:#e85a2a;flex:none}
+  .hero__line span{font-size:24px;color:#c8d6ca;letter-spacing:.02em}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="hero__text">
+    <p class="hero__kicker">충북 주말 나들이</p>
+    <h1>12월 19일 토요일 —<br>12월 20일 일요일</h1>
+    <p class="hero__sub">진천 · 청주, 이번 주말에 실제로<br>문을 여는 곳 4곳</p>
+    <div class="hero__line">
+      <i class="dot"></i>
+      <span>날씨 · 운영시간 · 입장료 · 주차까지 한 장에 · 기준 2026. 12. 17.</span>
+    </div>
+  </div>
+</div>
+</body>
+</html>
